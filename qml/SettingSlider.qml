@@ -14,13 +14,37 @@ Item {
     property real value: 0
     property int decimals: 0
     property string suffix: ""
+    property bool editingValue: false
     readonly property bool compactLayout: width < 500
+    readonly property bool customValue: root.value < root.from || root.value > root.to
+    readonly property real sliderValue: Math.max(root.from, Math.min(root.to, root.value))
 
     signal edited(real value)
 
     HyprbindTheme { id: theme; darkMode: root.darkMode }
 
     implicitHeight: compactLayout ? 96 : 70
+
+    function beginRawEdit() {
+        root.editingValue = true
+        valueInput.text = Number(root.value).toFixed(root.decimals)
+        valueInput.forceActiveFocus()
+        valueInput.selectAll()
+    }
+
+    function cancelRawValue() {
+        root.editingValue = false
+        valueInput.focus = false
+    }
+
+    function commitRawValue() {
+        const parsed = Number(String(valueInput.text).replace(root.suffix, "").trim())
+        root.editingValue = false
+        valueInput.focus = false
+        if (!isFinite(parsed))
+            return
+        root.edited(parsed)
+    }
 
     GridLayout {
         anchors.fill: parent
@@ -46,9 +70,9 @@ Item {
             Text {
                 width: parent.width
                 text: root.subtitle
-                color: theme.alpha(theme.textSecondary, 0.78)
-                font.family: "Inter"
-                font.pixelSize: 11
+                color: theme.textMuted
+                font.family: theme.fontUi
+                font.pixelSize: theme.fontMeta
                 elide: Text.ElideRight
             }
         }
@@ -74,7 +98,7 @@ Item {
                 from: root.from
                 to: root.to
                 stepSize: root.stepSize
-                value: root.value
+                value: root.sliderValue
                 hoverEnabled: true
                 onMoved: root.edited(value)
 
@@ -192,32 +216,76 @@ Item {
                 }
             }
 
-            Rectangle {
-                Layout.preferredWidth: root.decimals > 0 ? 58 : 54
-                Layout.preferredHeight: 31
-                radius: 10
-                color: theme.controlFill
-                border.width: 1
-                border.color: theme.controlRim
+            RowLayout {
+                spacing: 6
 
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    height: 1
-                    radius: 1
-                    color: theme.controlInnerRim
+                    visible: root.customValue && !root.editingValue
+                    Layout.preferredHeight: 22
+                    Layout.preferredWidth: customLabel.implicitWidth + 12
+                    radius: theme.radiusChip
+                    color: theme.warningFill
+                    border.width: 1
+                    border.color: theme.warningBorder
+
+                    Text {
+                        id: customLabel
+                        anchors.centerIn: parent
+                        text: "Custom"
+                        color: theme.warning
+                        font.family: theme.fontUi
+                        font.pixelSize: theme.fontMeta
+                        font.weight: Font.Medium
+                    }
                 }
 
-                Text {
-                    anchors.centerIn: parent
-                    text: Number(root.value).toFixed(root.decimals) + root.suffix
-                    color: theme.alpha(theme.textPrimary, 0.90)
-                    font.family: "Inter"
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
+                Rectangle {
+                    id: valuePill
+                    Layout.preferredWidth: root.editingValue ? 78 : (root.decimals > 0 ? 58 : 54)
+                    Layout.preferredHeight: 31
+                    radius: 10
+                    color: theme.controlFill
+                    border.width: 1
+                    border.color: valueInput.activeFocus ? theme.accent : theme.controlRim
+
+                    Text {
+                        visible: !root.editingValue
+                        anchors.centerIn: parent
+                        text: Number(root.value).toFixed(root.decimals) + root.suffix
+                        color: theme.textPrimary
+                        font.family: theme.fontUi
+                        font.pixelSize: theme.fontMeta
+                        font.weight: Font.Medium
+                    }
+
+                    TextInput {
+                        id: valueInput
+                        visible: root.editingValue
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        horizontalAlignment: TextInput.AlignHCenter
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: theme.textPrimary
+                        font.family: theme.fontCode
+                        font.pixelSize: theme.fontMeta
+                        selectByMouse: true
+                        clip: true
+
+                        Keys.onReturnPressed: root.commitRawValue()
+                        Keys.onEnterPressed: root.commitRawValue()
+                        Keys.onEscapePressed: root.cancelRawValue()
+                        onEditingFinished: {
+                            if (root.editingValue)
+                                root.commitRawValue()
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: !root.editingValue
+                        cursorShape: Qt.IBeamCursor
+                        onClicked: root.beginRawEdit()
+                    }
                 }
             }
         }

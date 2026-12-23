@@ -9,7 +9,7 @@ Button {
     hoverEnabled: true
     HyprbindTheme { id: theme; darkMode: control.darkMode }
 
-    implicitHeight: 38
+    implicitHeight: 34
     leftPadding: 16
     rightPadding: 16
     font.family: "Inter"
@@ -28,7 +28,7 @@ Button {
     }
 
     background: Rectangle {
-        radius: 12
+        radius: 10
         antialiasing: true
         color: control.danger
             ? (control.hovered ? theme.dangerFill : theme.alpha(theme.danger, 0.035))

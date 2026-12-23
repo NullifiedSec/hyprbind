@@ -16,6 +16,10 @@ mod qobject {
         #[qinvokable]
         #[rust_name = "toggle_maximize"]
         fn toggleMaximize(self: &WindowControlBridge) -> QString;
+
+        #[qinvokable]
+        #[rust_name = "chrome_state"]
+        fn chromeState(self: &WindowControlBridge) -> QString;
     }
 }
 
@@ -59,6 +63,83 @@ impl qobject::WindowControlBridge {
                 },
             )
         }
+    }
+
+    fn chrome_state(&self) -> QString {
+        let output = match std::process::Command::new("hyprctl")
+            .args(["clients", "-j"])
+            .output()
+        {
+            Ok(output) if output.status.success() => output,
+            _ => {
+                return QString::from(
+                    json!({
+                        "ok": false,
+                        "floating": true,
+                        "tiled": false,
+                        "maximized": false
+                    })
+                    .to_string(),
+                );
+            }
+        };
+
+        let parsed: serde_json::Value = match serde_json::from_slice(&output.stdout) {
+            Ok(value) => value,
+            Err(_) => {
+                return QString::from(
+                    json!({
+                        "ok": false,
+                        "floating": true,
+                        "tiled": false,
+                        "maximized": false
+                    })
+                    .to_string(),
+                );
+            }
+        };
+
+        let clients = parsed.as_array().cloned().unwrap_or_default();
+        let client = clients.iter().find(|entry| {
+            entry
+                .get("title")
+                .and_then(|value| value.as_str())
+                .is_some_and(|title| title.eq_ignore_ascii_case("Hyprbind"))
+                || entry
+                    .get("class")
+                    .and_then(|value| value.as_str())
+                    .is_some_and(|class| class.to_ascii_lowercase().contains("hyprbind"))
+        });
+
+        let Some(client) = client else {
+            return QString::from(
+                json!({
+                    "ok": false,
+                    "floating": true,
+                    "tiled": false,
+                    "maximized": false
+                })
+                .to_string(),
+            );
+        };
+
+        let floating = client
+            .get("floating")
+            .and_then(|value| value.as_bool())
+            .unwrap_or(true);
+        let fullscreen = client
+            .get("fullscreen")
+            .and_then(|value| value.as_i64())
+            .unwrap_or(0);
+        QString::from(
+            json!({
+                "ok": true,
+                "floating": floating && fullscreen == 0,
+                "tiled": !floating || fullscreen > 0,
+                "maximized": fullscreen > 0
+            })
+            .to_string(),
+        )
     }
 }
 

@@ -9,10 +9,12 @@ Item {
     property bool selected: false
     property bool darkMode: true
     property bool compact: false
+    property bool keyboardFocus: false
 
     signal clicked()
 
-    implicitHeight: 38
+    implicitHeight: 34
+    activeFocusOnTab: true
 
     HoverHandler { id: hover }
     TapHandler {
@@ -21,11 +23,24 @@ Item {
         onTapped: control.clicked()
     }
 
+    Keys.onReturnPressed: control.clicked()
+    Keys.onEnterPressed: control.clicked()
+    Keys.onSpacePressed: control.clicked()
+
+    onActiveFocusChanged: {
+        control.keyboardFocus = activeFocus && (
+            focusReason === Qt.TabFocusReason
+            || focusReason === Qt.BacktabFocusReason
+            || focusReason === Qt.ShortcutFocusReason
+            || focusReason === Qt.OtherFocusReason
+        )
+    }
+
     HyprbindTheme { id: theme; darkMode: control.darkMode }
 
     Rectangle {
         anchors.fill: parent
-        radius: 12
+        radius: theme.radiusControl
         antialiasing: true
         visible: control.selected
         color: theme.selectedFill
@@ -33,10 +48,20 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 12
+        radius: theme.radiusControl
         antialiasing: true
         visible: !control.selected && hover.hovered
         color: theme.hoverFill
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -theme.focusRingOffset
+        radius: theme.radiusControl + 2
+        color: "transparent"
+        border.width: theme.focusRingWidth
+        border.color: theme.focusRing
+        visible: control.keyboardFocus
     }
 
     Item {
@@ -58,11 +83,12 @@ Item {
                 width: 18
                 height: 18
                 name: control.iconName
+                darkMode: control.darkMode
                 iconColor: control.selected
-                    ? theme.alpha(theme.accent, 0.92)
+                    ? theme.accent
                     : hover.hovered
-                        ? theme.alpha(theme.textPrimary, 0.92)
-                        : theme.alpha(theme.textSecondary, 0.86)
+                        ? theme.textPrimary
+                        : theme.textMuted
             }
         }
 
@@ -73,19 +99,18 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: control.text
-            color: control.selected
-                ? theme.textPrimary
-                : hover.hovered
-                    ? theme.alpha(theme.textPrimary, 0.94)
-                    : theme.alpha(theme.textPrimary, 0.84)
-            font.family: "Inter"
-            font.pixelSize: 13
+            color: control.selected ? theme.textPrimary : theme.textPrimary
+            font.family: theme.fontUi
+            font.pixelSize: theme.fontBody
             font.weight: control.selected ? Font.Medium : Font.Normal
             elide: Text.ElideRight
         }
     }
 
-    ToolTip.visible: control.compact && hover.hovered
-    ToolTip.delay: 450
-    ToolTip.text: control.text
+    UiToolTip {
+        visible: control.compact && hover.hovered
+        delay: 450
+        text: control.text
+        darkMode: control.darkMode
+    }
 }

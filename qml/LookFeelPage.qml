@@ -16,19 +16,23 @@ Item {
 
     HyprbindTheme { id: theme; darkMode: root.darkMode }
 
-    property real gapsIn: 5
-    property real gapsOut: 20
-    property real borderSize: 1
-    property real rounding: 10
+    property real gapsIn: 0
+    property real gapsOut: 0
+    property real borderSize: 0
+    property real rounding: 0
     property real activeOpacity: 1
     property real inactiveOpacity: 1
-    property real blurSize: 3
-    property bool blurEnabled: true
-    property bool shadowEnabled: true
-    property bool animationsEnabled: true
+    property real blurSize: 0
+    property bool blurEnabled: false
+    property bool shadowEnabled: false
+    property bool animationsEnabled: false
     property string activeBorder: ""
     property string inactiveBorder: ""
-    property bool loaded: false
+    property bool valuesLoaded: false
+    property bool loadFailed: false
+    property string loadError: ""
+    property string savedSnapshot: ""
+    readonly property bool dirty: valuesLoaded && payload() !== savedSnapshot
 
     function parse(raw) {
         try { return JSON.parse(raw) }
@@ -55,7 +59,11 @@ Item {
     function load() {
         const data = parse(bridge.lookFeelSnapshot())
         if (!data.ok) {
-            status(data.error || "Could not load Look & Feel settings.")
+            valuesLoaded = false
+            loadFailed = true
+            loadError = data.error || "Could not load Look & Feel settings."
+            savedSnapshot = ""
+            status(loadError)
             return
         }
         gapsIn = data.gapsIn
@@ -70,12 +78,15 @@ Item {
         animationsEnabled = data.animationsEnabled
         activeBorder = data.activeBorder || ""
         inactiveBorder = data.inactiveBorder || ""
-        loaded = true
+        valuesLoaded = true
+        loadFailed = false
+        loadError = ""
+        savedSnapshot = payload()
         status("Look & Feel values loaded from config.")
     }
 
     function preview() {
-        if (!loaded || !livePreviewEnabled)
+        if (!valuesLoaded || !livePreviewEnabled)
             return
         previewTimer.restart()
     }
@@ -87,6 +98,7 @@ Item {
             return
         }
         status(data.message || "Look & Feel saved.")
+        savedSnapshot = payload()
         saved()
     }
 
@@ -166,13 +178,104 @@ Item {
         SettingsCard {
             title: "BORDER COLORS"
             darkMode: root.darkMode
-            SettingField { width: parent.width; darkMode: root.darkMode; title: "Active border"; subtitle: "Focused window border color"; text: root.activeBorder; placeholderText: "rgba(37d5e9ee)"; onCommitted: text => { root.activeBorder = text; root.preview() } }
+            Item {
+                width: parent.width
+                height: Math.max(68, activeBorderField.implicitHeight)
+                SettingField {
+                    id: activeBorderField
+                    anchors.left: parent.left
+                    anchors.right: activeSwatch.left
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: implicitHeight
+                    darkMode: root.darkMode
+                    title: "Active border"
+                    subtitle: "Focused window border color"
+                    text: root.activeBorder
+                    placeholderText: "rgba(37d5e9ee)"
+                    onCommitted: text => { root.activeBorder = text; root.preview() }
+                }
+                Rectangle {
+                    id: activeSwatch
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 24
+                    height: 24
+                    radius: 6
+                    color: theme.parseCssColor(root.activeBorder.length ? root.activeBorder : "rgba(37d5e9ee)")
+                    border.width: 1
+                    border.color: theme.hairline
+                }
+            }
             Rectangle { width: parent.width; height: 1; color: theme.divider }
-            SettingField { width: parent.width; darkMode: root.darkMode; title: "Inactive border"; subtitle: "Unfocused window border color"; text: root.inactiveBorder; placeholderText: "rgba(6b747baa)"; onCommitted: text => { root.inactiveBorder = text; root.preview() } }
+            Item {
+                width: parent.width
+                height: Math.max(68, inactiveBorderField.implicitHeight)
+                SettingField {
+                    id: inactiveBorderField
+                    anchors.left: parent.left
+                    anchors.right: inactiveSwatch.left
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: implicitHeight
+                    darkMode: root.darkMode
+                    title: "Inactive border"
+                    subtitle: "Unfocused window border color"
+                    text: root.inactiveBorder
+                    placeholderText: "rgba(6b747baa)"
+                    onCommitted: text => { root.inactiveBorder = text; root.preview() }
+                }
+                Rectangle {
+                    id: inactiveSwatch
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 24
+                    height: 24
+                    radius: 6
+                    color: theme.parseCssColor(root.inactiveBorder.length ? root.inactiveBorder : "rgba(6b747baa)")
+                    border.width: 1
+                    border.color: theme.hairline
+                }
+            }
+        }
+    }
+
+    Column {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 36, 460)
+        visible: root.loadFailed
+        spacing: 12
+
+        Text {
+            width: parent.width
+            text: "Look & Feel could not be loaded"
+            color: theme.textPrimary
+            font.family: theme.fontUi
+            font.pixelSize: theme.fontPageTitle
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+        }
+        Text {
+            width: parent.width
+            text: root.loadError
+            color: theme.textMuted
+            font.family: theme.fontUi
+            font.pixelSize: theme.fontBody
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+        }
+        GlassButton {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "Retry"
+            darkMode: root.darkMode
+            accent: true
+            onClicked: root.load()
         }
     }
 
     ColumnLayout {
+        visible: !root.loadFailed
         anchors.fill: parent
         anchors.margins: 16
         spacing: 14
@@ -191,9 +294,9 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "PRESETS"
-                    color: theme.alpha(theme.textSecondary, 0.68)
-                    font.family: "Inter"
-                    font.pixelSize: 10
+                    color: theme.textMuted
+                    font.family: theme.fontUi
+                    font.pixelSize: theme.fontMeta
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0.9
                 }
@@ -213,9 +316,9 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.livePreviewEnabled ? "Live preview on" : "Live preview off"
-                    color: root.livePreviewEnabled ? theme.alpha(theme.accent, 0.90) : theme.alpha(theme.textSecondary, 0.60)
-                    font.family: "Inter"
-                    font.pixelSize: 11
+                    color: root.livePreviewEnabled ? theme.accent : theme.textMuted
+                    font.family: theme.fontUi
+                    font.pixelSize: theme.fontMeta
                 }
                 IconButton {
                     iconName: "reload"
@@ -225,8 +328,9 @@ Item {
                 }
                 IconButton {
                     iconName: "save"
-                    tooltip: "Save changes"
-                    accent: true
+                    tooltip: root.dirty ? "Save changes" : "No unsaved changes"
+                    accent: root.dirty
+                    enabled: root.dirty
                     darkMode: root.darkMode
                     onClicked: root.save()
                 }

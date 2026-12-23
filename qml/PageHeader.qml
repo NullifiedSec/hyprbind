@@ -194,9 +194,12 @@ Item {
                 root.status("Copied config path.")
             }
 
-            ToolTip.visible: hovered
-            ToolTip.delay: 420
-            ToolTip.text: root.copied ? "Copied" : "Copy config path"
+            UiToolTip {
+                visible: copyPath.hovered
+                delay: 420
+                text: root.copied ? "Copied" : "Copy config path"
+                darkMode: root.darkMode
+            }
         }
     }
 
@@ -223,7 +226,7 @@ Item {
             text: root.currentPage
             color: theme.textPrimary
             font.family: "Inter"
-            font.pixelSize: root.width < 700 ? 22 : 25
+            font.pixelSize: theme.fontPageTitle
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
@@ -232,9 +235,9 @@ Item {
             visible: root.showSubtitle && parent.width > 220
             width: parent.width
             text: root.pageSubtitle()
-            color: theme.textSecondary
-            font.family: "Inter"
-            font.pixelSize: 12
+            color: theme.textMuted
+            font.family: theme.fontUi
+            font.pixelSize: theme.fontLabel
             elide: Text.ElideRight
         }
     }

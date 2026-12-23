@@ -80,6 +80,21 @@ Item {
         status(payload.message || "Submap added.")
     }
 
+    function focusFilter() {
+        submapSearch.forceActiveFocus()
+    }
+
+    function requestDelete() {
+        const selected = selectedSubmap()
+        if (!selected)
+            return
+        if (selected.bindCount > 0) {
+            status("Move or delete this submap’s binds before deleting the submap.")
+            return
+        }
+        deleteConfirm.open()
+    }
+
     function deleteSelected() {
         const selected = selectedSubmap()
         if (!selected)
@@ -159,7 +174,7 @@ Item {
                     const selected = root.selectedSubmap()
                     return selected !== null && selected.bindCount === 0
                 }
-                onClicked: root.deleteSelected()
+                onClicked: root.requestDelete()
             }
         }
     }
@@ -239,9 +254,9 @@ Item {
                     Text {
                         width: parent.width
                         text: sourceFile ? sourceFile.split("/").pop() + ":" + sourceLine : "managed submap"
-                        color: theme.alpha(theme.textSecondary, 0.56)
-                        font.family: "Inter"
-                        font.pixelSize: 9
+                        color: theme.textMuted
+                        font.family: theme.fontUi
+                        font.pixelSize: theme.fontMeta
                         elide: Text.ElideRight
                     }
                 }
@@ -443,5 +458,15 @@ Item {
                 }
             }
         }
+    }
+
+    ConfirmDialog {
+        id: deleteConfirm
+        parent: Overlay.overlay
+        darkMode: root.darkMode
+        subject: "Delete submap"
+        bodyText: "Delete the selected submap? This cannot be undone from this page."
+        confirmText: "Delete"
+        onAccepted: root.deleteSelected()
     }
 }
