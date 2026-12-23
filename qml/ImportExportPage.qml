@@ -89,6 +89,8 @@ Item {
         id: exportDialog
         title: "Export Hyprbind bundle"
         fileMode: FileDialog.SaveFile
+        acceptLabel: "Save"
+        rejectLabel: "Cancel"
         nameFilters: ["JSON files (*.json)", "All files (*)"]
         defaultSuffix: "json"
         onAccepted: exportPath.text = root.localPath(selectedFile)
@@ -98,6 +100,8 @@ Item {
         id: importDialog
         title: "Import Hyprbind bundle"
         fileMode: FileDialog.OpenFile
+        acceptLabel: "Open"
+        rejectLabel: "Cancel"
         nameFilters: ["JSON files (*.json)", "All files (*)"]
         onAccepted: {
             importPath.text = root.localPath(selectedFile)
