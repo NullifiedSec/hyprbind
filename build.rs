@@ -36,10 +36,16 @@ fn main() {
                 "qml/SettingField.qml",
                 "qml/SettingToggle.qml",
                 "qml/SettingSlider.qml",
+                "qml/GuidedStepHeader.qml",
+                "qml/GuidedField.qml",
+                "qml/GuidedToggleChip.qml",
+                "qml/AdvancedJsonDrawer.qml",
+                "qml/GuidedCatalogEditor.qml",
             ])
             .depend("QtQuick")
             .depend("QtQuick.Controls")
-            .depend("QtQuick.Layouts"),
+            .depend("QtQuick.Layouts")
+            .depend("QtQuick.Dialogs"),
     )
     .files([
         "src/qml_bridge.rs",

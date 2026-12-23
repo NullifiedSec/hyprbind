@@ -38,6 +38,7 @@ jobs:
             qml6-module-qtquick \
             qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts \
+            qml6-module-qtquick-dialogs \
             lua5.4 \
             lua5.4-dev
           sudo ln -sf /usr/bin/lua5.4 /usr/local/bin/lua || true

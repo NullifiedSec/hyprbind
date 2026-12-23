@@ -56,45 +56,7 @@ Item {
     }
 
     function openEditor(item) {
-        editor.entryId = item ? item.entryId : -1
-        editorName.text = item ? (item.name || item.displayName) : ""
-        matchText.text = JSON.stringify(item ? item.match : {}, null, 2)
-        effectsText.text = JSON.stringify(item ? item.effects : {}, null, 2)
-        editorError.text = ""
-        editor.open()
-        editorName.forceActiveFocus()
-    }
-
-    function parseObject(text, label) {
-        try {
-            const value = JSON.parse(text)
-            if (!value || Array.isArray(value) || typeof value !== "object")
-                throw new Error(label + " must be a JSON object")
-            return value
-        } catch (error) {
-            editorError.text = label + ": " + error
-            return null
-        }
-    }
-
-    function saveEditor() {
-        const matchObject = parseObject(matchText.text, "Match")
-        if (matchObject === null) return
-        const effectsObject = parseObject(effectsText.text, "Effects")
-        if (effectsObject === null) return
-        const payload = parse(catalog.saveItem(kind, editor.entryId, JSON.stringify({
-            name: editorName.text,
-            match: matchObject,
-            effects: effectsObject
-        })))
-        if (!payload.ok) {
-            editorError.text = payload.error || "Save failed."
-            status(editorError.text)
-            return
-        }
-        editor.close()
-        load()
-        status(payload.message || "Rule saved.")
+        editor.openFor(item)
     }
 
     function deleteSelected() {
@@ -195,38 +157,14 @@ Item {
         }
     }
 
-    Popup {
+    GuidedCatalogEditor {
         id: editor
-        property int entryId: -1
-        width: Math.min(720, root.width - 28)
-        height: Math.min(650, root.height - 24)
-        x: Math.round((root.width - width) / 2)
-        y: Math.round((root.height - height) / 2)
-        modal: true
-        focus: true
-        closePolicy: Popup.CloseOnEscape
-        padding: 0
-        Overlay.modal: Rectangle { color: theme.alpha(theme.background, root.darkMode ? 0.48 : 0.24) }
-        background: Rectangle { radius: 18; color: theme.alpha(theme.familyShell, 0.96); border.width: 1; border.color: theme.shellRim }
-
-        Column {
-            anchors.fill: parent
-            anchors.margins: root.width < 620 ? 16 : 22
-            spacing: 10
-            Text { text: editor.entryId >= 0 ? "Edit rule" : "Add rule"; color: theme.textPrimary; font.family: "Inter"; font.pixelSize: 20; font.weight: Font.DemiBold }
-            Text { width: parent.width; text: root.layerMode ? "Define namespace matching and layer effects. Values remain typed JSON so booleans and numbers stay intact." : "Define window matching and effects. Values remain typed JSON so booleans and numbers stay intact."; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
-            GlassField { id: editorName; width: parent.width; darkMode: root.darkMode; placeholderText: "Rule name (optional)" }
-            Text { text: "MATCH"; color: theme.alpha(theme.textSecondary, 0.70); font.family: "Inter"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1 }
-            GlassTextArea { id: matchText; width: parent.width; height: Math.max(100, (editor.height - 260) / 2); darkMode: root.darkMode; placeholderText: root.layerMode ? "{\n  \"namespace\": \"waybar\"\n}" : "{\n  \"class\": \"^kitty$\"\n}" }
-            Text { text: "EFFECTS"; color: theme.alpha(theme.textSecondary, 0.70); font.family: "Inter"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1 }
-            GlassTextArea { id: effectsText; width: parent.width; height: Math.max(100, (editor.height - 260) / 2); darkMode: root.darkMode; placeholderText: "{\n  \"float\": true\n}" }
-            Text { id: editorError; width: parent.width; visible: text.length > 0; color: theme.danger; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
-            Row {
-                anchors.right: parent.right
-                spacing: 8
-                GlassButton { text: "Cancel"; darkMode: root.darkMode; onClicked: editor.close() }
-                GlassButton { text: "Save"; darkMode: root.darkMode; accent: true; onClicked: root.saveEditor() }
-            }
-        }
+        kind: root.kind
+        darkMode: root.darkMode
+        catalog: catalog
+        hostWidth: root.width
+        hostHeight: root.height
+        onStatus: message => root.status(message)
+        onSaved: root.load()
     }
 }

@@ -66,13 +66,16 @@ Item {
     }
 
     function openEditor(item) {
-        editor.entryId = item ? item.entryId : -1
-        editorName.text = item ? (item.name || item.displayName) : ""
-        fieldsText.text = JSON.stringify(item ? item.fields : {}, null, 2)
-        editorError.text = ""
-        editor.open()
-        if (curveMode) editorName.forceActiveFocus()
-        else fieldsText.forceActiveFocus()
+        if (curveMode) {
+            curveEditor.entryId = item ? item.entryId : -1
+            editorName.text = item ? (item.name || item.displayName) : ""
+            fieldsText.text = JSON.stringify(item ? item.fields : {}, null, 2)
+            editorError.text = ""
+            curveEditor.open()
+            editorName.forceActiveFocus()
+            return
+        }
+        guidedEditor.openFor(item)
     }
 
     function saveEditor() {
@@ -85,13 +88,13 @@ Item {
             editorError.text = "Fields: " + error
             return
         }
-        const payload = parse(catalog.saveItem(kind, editor.entryId, JSON.stringify({ name: editorName.text, fields: fields })))
+        const payload = parse(catalog.saveItem(kind, curveEditor.entryId, JSON.stringify({ name: editorName.text, fields: fields })))
         if (!payload.ok) {
             editorError.text = payload.error || "Save failed."
             status(editorError.text)
             return
         }
-        editor.close()
+        curveEditor.close()
         load()
         status(payload.message || "Saved.")
     }
@@ -192,8 +195,19 @@ Item {
         }
     }
 
+    GuidedCatalogEditor {
+        id: guidedEditor
+        kind: root.kind
+        darkMode: root.darkMode
+        catalog: catalog
+        hostWidth: root.width
+        hostHeight: root.height
+        onStatus: message => root.status(message)
+        onSaved: root.load()
+    }
+
     Popup {
-        id: editor
+        id: curveEditor
         property int entryId: -1
         width: Math.min(700, root.width - 28)
         height: Math.min(610, root.height - 24)
@@ -210,17 +224,17 @@ Item {
             anchors.fill: parent
             anchors.margins: root.width < 620 ? 16 : 22
             spacing: 10
-            Text { text: (editor.entryId >= 0 ? "Edit " : "Add ") + root.labelForKind(); color: theme.textPrimary; font.family: "Inter"; font.pixelSize: 20; font.weight: Font.DemiBold }
-            Text { width: parent.width; text: "Edit the collected call fields as typed JSON. Strings, numbers, booleans, arrays, and nested objects are preserved by the existing writer."; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
-            GlassField { id: editorName; visible: root.curveMode; width: parent.width; darkMode: root.darkMode; placeholderText: "Curve name" }
+            Text { text: (curveEditor.entryId >= 0 ? "Edit " : "Add ") + root.labelForKind(); color: theme.textPrimary; font.family: "Inter"; font.pixelSize: 20; font.weight: Font.DemiBold }
+            Text { width: parent.width; text: "Edit the collected curve fields as typed JSON. Strings, numbers, booleans, arrays, and nested objects are preserved by the existing writer."; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+            GlassField { id: editorName; width: parent.width; darkMode: root.darkMode; placeholderText: "Curve name" }
             Text { text: "FIELDS"; color: theme.alpha(theme.textSecondary, 0.70); font.family: "Inter"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1 }
-            GlassTextArea { id: fieldsText; width: parent.width; height: Math.max(180, editor.height - (root.curveMode ? 220 : 175)); darkMode: root.darkMode; placeholderText: "{\n  \"name\": \"value\"\n}" }
+            GlassTextArea { id: fieldsText; width: parent.width; height: Math.max(180, curveEditor.height - 220); darkMode: root.darkMode; placeholderText: "{\n  \"type\": \"bezier\"\n}" }
             Text { id: editorError; width: parent.width; visible: text.length > 0; color: theme.danger; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
             Row {
                 anchors.right: parent.right
                 spacing: 8
-                GlassButton { text: "Cancel"; darkMode: root.darkMode; onClicked: editor.close() }
-                GlassButton { text: "Save"; darkMode: root.darkMode; accent: true; enabled: !root.curveMode || editorName.text.trim().length > 0; onClicked: root.saveEditor() }
+                GlassButton { text: "Cancel"; darkMode: root.darkMode; onClicked: curveEditor.close() }
+                GlassButton { text: "Save"; darkMode: root.darkMode; accent: true; enabled: editorName.text.trim().length > 0; onClicked: root.saveEditor() }
             }
         }
     }
