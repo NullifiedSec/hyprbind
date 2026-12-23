@@ -352,7 +352,7 @@ Item {
 
             GlassButton {
                 visible: root.allEnvironment.length === 0
-                text: "Add your first variable"
+                text: "Add your first environment variable"
                 darkMode: root.darkMode
                 accent: true
                 anchors.horizontalCenter: parent.horizontalCenter
