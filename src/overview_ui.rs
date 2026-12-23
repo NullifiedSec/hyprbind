@@ -92,7 +92,10 @@ pub fn build_overview_page(
     // --- Animations card ---
     let anims_card = card("Animations");
 
-    let master_switch = Switch::builder().valign(Align::Center).halign(Align::End).build();
+    let master_switch = Switch::builder()
+        .valign(Align::Center)
+        .halign(Align::End)
+        .build();
     let master_row = GtkBox::builder()
         .orientation(Orientation::Horizontal)
         .spacing(16)
@@ -268,7 +271,11 @@ pub fn build_overview_page(
             if !merged.is_object() {
                 merged = json!({});
             }
-            settings_config::set_path(&mut merged, &["animations", "enabled"], json!(sw.is_active()));
+            settings_config::set_path(
+                &mut merged,
+                &["animations", "enabled"],
+                json!(sw.is_active()),
+            );
             match writer::save_config_override(&path, &merged) {
                 Ok(_) => {
                     if let Some(c) = state.borrow_mut().as_mut() {
@@ -276,7 +283,11 @@ pub fn build_overview_page(
                     }
                     status(format!(
                         "Animations {}.",
-                        if sw.is_active() { "enabled" } else { "disabled" }
+                        if sw.is_active() {
+                            "enabled"
+                        } else {
+                            "disabled"
+                        }
                     ));
                     reload();
                 }
@@ -320,10 +331,7 @@ pub fn build_overview_page(
             let range = if count == 0 {
                 None
             } else {
-                let min = bases
-                    .iter()
-                    .map(|(_, s)| *s)
-                    .fold(f64::INFINITY, f64::min);
+                let min = bases.iter().map(|(_, s)| *s).fold(f64::INFINITY, f64::min);
                 let max = bases
                     .iter()
                     .map(|(_, s)| *s)

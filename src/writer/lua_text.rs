@@ -29,7 +29,10 @@ pub(crate) fn format_action(edited: &str, original: &str) -> Result<String, Writ
     if edited.contains("{{") {
         // substitute_action_template already turned vars into idents; if result isn't hl.*,
         // wrap as exec_cmd only when it's a bare identifier.
-        if substituted.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        if substituted
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
             return Ok(format!("hl.dsp.exec_cmd({substituted})"));
         }
         return Ok(substituted.to_string());

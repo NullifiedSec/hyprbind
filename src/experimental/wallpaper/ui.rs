@@ -23,7 +23,10 @@ const RESIZE_MODES: &[&str] = &["crop", "fit", "stretch", "no"];
 
 fn dropdown_label(dd: &DropDown, labels: &[&str]) -> String {
     let idx = dd.selected() as usize;
-    labels.get(idx).map(|s| (*s).to_string()).unwrap_or_default()
+    labels
+        .get(idx)
+        .map(|s| (*s).to_string())
+        .unwrap_or_default()
 }
 
 fn selected_output(dd: &DropDown) -> Option<String> {
@@ -58,20 +61,14 @@ pub fn build_wallpaper_page(
     let clear_btn = Button::builder().label("Clear").build();
     let pick_btn = Button::builder().label("Pick image…").build();
 
-    let color_entry = Entry::builder()
-        .text("111111")
-        .width_chars(8)
-        .build();
+    let color_entry = Entry::builder().text("111111").width_chars(8).build();
 
     let transition_dd = DropDown::from_strings(TRANSITIONS);
     let resize_dd = DropDown::from_strings(RESIZE_MODES);
     let output_dd = DropDown::from_strings(&["All outputs"]);
 
     let prefs = wallpaper::load_prefs();
-    if let Some(idx) = TRANSITIONS
-        .iter()
-        .position(|t| *t == prefs.transition)
-    {
+    if let Some(idx) = TRANSITIONS.iter().position(|t| *t == prefs.transition) {
         transition_dd.set_selected(idx as u32);
     }
     if let Some(idx) = RESIZE_MODES.iter().position(|t| *t == prefs.resize) {
@@ -241,7 +238,9 @@ pub fn build_wallpaper_page(
         let apply_wallpaper = Rc::clone(&apply_wallpaper);
         move |_| {
             let apply_wallpaper = Rc::clone(&apply_wallpaper);
-            let dialog = gtk4::FileDialog::builder().title("Choose wallpaper").build();
+            let dialog = gtk4::FileDialog::builder()
+                .title("Choose wallpaper")
+                .build();
             let filter = gtk4::FileFilter::new();
             filter.add_mime_type("image/*");
             filter.set_name(Some("Images"));

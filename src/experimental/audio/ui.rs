@@ -1,12 +1,12 @@
 //! Audio page — PipeWire/Pulse sinks, sources, app streams, and ALSA controls.
 
-use crate::experimental::audio::{self, AlsaControl, AudioSnapshot, StreamInfo};
 use crate::debounce::Debouncer;
 use crate::dialog;
+use crate::experimental::audio::{self, AlsaControl, AudioSnapshot, StreamInfo};
 use gtk4::prelude::*;
 use gtk4::{
-    Box as GtkBox, Button, DropDown, Label, ListBox, ListBoxRow, Orientation,
-    PolicyType, Scale, ScrolledWindow, StringList,
+    Box as GtkBox, Button, DropDown, Label, ListBox, ListBoxRow, Orientation, PolicyType, Scale,
+    ScrolledWindow, StringList,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -149,26 +149,24 @@ pub fn build_audio_page(status: Rc<dyn Fn(String)>) -> AudioPage {
         let sink_names = Rc::clone(&sink_names);
         let source_names = Rc::clone(&source_names);
         let status = Rc::clone(&status);
-        Rc::new(move || {
-            match audio::snapshot() {
-                Ok(snap) => fill_audio_ui(
-                    &snap,
-                    &backend_label,
-                    &sink_scale,
-                    &sink_mute_lbl,
-                    &sink_dd,
-                    &source_scale,
-                    &source_mute_lbl,
-                    &source_dd,
-                    &apps_list,
-                    &alsa_list,
-                    &filling,
-                    &sink_names,
-                    &source_names,
-                    Rc::clone(&status),
-                ),
-                Err(e) => status(format!("Audio snapshot failed: {e}")),
-            }
+        Rc::new(move || match audio::snapshot() {
+            Ok(snap) => fill_audio_ui(
+                &snap,
+                &backend_label,
+                &sink_scale,
+                &sink_mute_lbl,
+                &sink_dd,
+                &source_scale,
+                &source_mute_lbl,
+                &source_dd,
+                &apps_list,
+                &alsa_list,
+                &filling,
+                &sink_names,
+                &source_names,
+                Rc::clone(&status),
+            ),
+            Err(e) => status(format!("Audio snapshot failed: {e}")),
         })
     };
 
@@ -430,21 +428,17 @@ fn stream_row(stream: &StreamInfo, status: Rc<dyn Fn(String)>) -> ListBoxRow {
         let pct = s.value().round().clamp(0.0, 150.0) as u8;
         let status = Rc::clone(&status_vol);
         let name = stream_name.clone();
-        debouncer.schedule(move || {
-            match audio::set_stream_volume(stream_id, pct) {
-                Ok(()) => status(format!("{name} volume {pct}%")),
-                Err(e) => status(format!("Stream volume failed: {e}")),
-            }
+        debouncer.schedule(move || match audio::set_stream_volume(stream_id, pct) {
+            Ok(()) => status(format!("{name} volume {pct}%")),
+            Err(e) => status(format!("Stream volume failed: {e}")),
         });
     });
 
     let status_mute = Rc::clone(&status);
     let name = stream.name.clone();
-    mute_btn.connect_clicked(move |_| {
-        match audio::toggle_stream_mute(stream_id) {
-            Ok(()) => status_mute(format!("Toggled mute for {name}")),
-            Err(e) => status_mute(format!("Stream mute failed: {e}")),
-        }
+    mute_btn.connect_clicked(move |_| match audio::toggle_stream_mute(stream_id) {
+        Ok(()) => status_mute(format!("Toggled mute for {name}")),
+        Err(e) => status_mute(format!("Stream mute failed: {e}")),
     });
 
     col.append(&scale);
@@ -470,11 +464,9 @@ fn alsa_row(ctrl: &AlsaControl, status: Rc<dyn Fn(String)>) -> ListBoxRow {
             let v = s.value().round().clamp(0.0, 100.0) as u8;
             let status = Rc::clone(&status_vol);
             let name = name.clone();
-            debouncer.schedule(move || {
-                match audio::set_alsa_volume(&name, v) {
-                    Ok(()) => status(format!("ALSA {name} {v}%")),
-                    Err(e) => status(format!("ALSA volume failed: {e}")),
-                }
+            debouncer.schedule(move || match audio::set_alsa_volume(&name, v) {
+                Ok(()) => status(format!("ALSA {name} {v}%")),
+                Err(e) => status(format!("ALSA volume failed: {e}")),
             });
         });
         col.append(&scale);

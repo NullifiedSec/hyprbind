@@ -96,7 +96,8 @@ pub fn list_running_windows() -> Result<Vec<RunningWindow>, ClientsError> {
 
 pub fn list_monitors() -> Result<Vec<MonitorInfo>, ClientsError> {
     // Prefer all monitors (incl. disabled).
-    let bytes = hyprctl_json(&["monitors", "all", "-j"]).or_else(|_| hyprctl_json(&["monitors", "-j"]))?;
+    let bytes =
+        hyprctl_json(&["monitors", "all", "-j"]).or_else(|_| hyprctl_json(&["monitors", "-j"]))?;
     let raw: Vec<RawMonitor> = serde_json::from_slice(&bytes)?;
     Ok(raw
         .into_iter()

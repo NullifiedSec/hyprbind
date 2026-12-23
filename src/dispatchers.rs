@@ -166,15 +166,13 @@ pub fn parse(action: &str) -> Option<ParsedAction> {
 
     // Prefer Playerctl when exec_cmd wraps a playerctl invocation.
     if path == "hl.dsp.exec_cmd" {
-        if let Some(cmd) = first_positional_string(inside)
-            .or_else(|| {
-                if !inside.is_empty() && !inside.starts_with('{') {
-                    Some(strip_quotes(inside).to_string())
-                } else {
-                    None
-                }
-            })
-        {
+        if let Some(cmd) = first_positional_string(inside).or_else(|| {
+            if !inside.is_empty() && !inside.starts_with('{') {
+                Some(strip_quotes(inside).to_string())
+            } else {
+                None
+            }
+        }) {
             if let Some(parsed) = parse_playerctl_cmd(&cmd) {
                 return Some(ParsedAction {
                     dispatcher_id: "playerctl".into(),
@@ -257,8 +255,16 @@ pub fn action_category(action: &str) -> Option<Category> {
 
 fn describe_parsed_at_depth(parsed: &ParsedAction, depth: usize) -> String {
     let v = |key: &str| parsed.values.get(key).map(String::as_str);
-    let dir = || v("direction").map(pretty_direction).unwrap_or_else(|| "…".into());
-    let ws = || v("workspace").map(pretty_workspace).unwrap_or_else(|| "workspace".into());
+    let dir = || {
+        v("direction")
+            .map(pretty_direction)
+            .unwrap_or_else(|| "…".into())
+    };
+    let ws = || {
+        v("workspace")
+            .map(pretty_workspace)
+            .unwrap_or_else(|| "workspace".into())
+    };
     let mon = || v("monitor").unwrap_or("monitor");
     let win = || v("window");
     let act = || v("action").map(pretty_action);
@@ -278,7 +284,7 @@ fn describe_parsed_at_depth(parsed: &ParsedAction, depth: usize) -> String {
                 (_, Some(p)) => format!("Playerctl {action} ({p})"),
                 _ => format!("Playerctl {action}"),
             }
-        },
+        }
         "focus.direction" => format!("Move focus {}", dir()),
         "focus.workspace" => {
             let base = format!("Focus {}", ws());
@@ -384,8 +390,14 @@ fn describe_parsed_at_depth(parsed: &ParsedAction, depth: usize) -> String {
         "window.swap.direction" => format!("Swap window {}", dir()),
         "window.cycle_next" => {
             let next = v("next").map(is_truthy).unwrap_or(true);
-            let mut parts = vec![if next { "Cycle next window" } else { "Cycle previous window" }
-                .to_string()];
+            let mut parts = vec![
+                if next {
+                    "Cycle next window"
+                } else {
+                    "Cycle previous window"
+                }
+                .to_string(),
+            ];
             if v("tiled").is_some_and(is_truthy) {
                 parts.push("tiled".into());
             }
@@ -834,7 +846,10 @@ fn generate_playerctl(values: &HashMap<String, String>) -> String {
     let mut parts = vec!["playerctl".to_string()];
     if values.get("all_players").is_some_and(|v| is_truthy(v)) {
         parts.push("--all-players".into());
-    } else if let Some(player) = values.get("player").map(String::as_str).filter(|p| !p.is_empty())
+    } else if let Some(player) = values
+        .get("player")
+        .map(String::as_str)
+        .filter(|p| !p.is_empty())
     {
         parts.push(format!("--player={player}"));
     }
@@ -1092,7 +1107,14 @@ static CATALOG: [DispatcherDef; 43] = [
             key: "message",
             label: "Message",
             kind: FieldKind::Choice {
-                options: &["togglesplit", "swapsplit", "orientleft", "orientright", "orientup", "orientdown"],
+                options: &[
+                    "togglesplit",
+                    "swapsplit",
+                    "orientleft",
+                    "orientright",
+                    "orientup",
+                    "orientdown"
+                ],
             },
             required: true,
         }],
@@ -1362,7 +1384,9 @@ static CATALOG: [DispatcherDef; 43] = [
             FieldDef {
                 key: "tag",
                 label: "Tag",
-                kind: FieldKind::Text { placeholder: "mytag" },
+                kind: FieldKind::Text {
+                    placeholder: "mytag"
+                },
                 required: true,
             },
             WINDOW,
@@ -1400,9 +1424,7 @@ static CATALOG: [DispatcherDef; 43] = [
             FieldDef {
                 key: "name",
                 label: "New name",
-                kind: FieldKind::Text {
-                    placeholder: "web",
-                },
+                kind: FieldKind::Text { placeholder: "web" },
                 required: false,
             },
         ],
@@ -1691,10 +1713,7 @@ mod tests {
         values.insert("all_players".into(), "true".into());
         values.insert("action".into(), "Next".into());
         let out = generate(def, &values);
-        assert_eq!(
-            out,
-            "hl.dsp.exec_cmd(\"playerctl --all-players next\")"
-        );
+        assert_eq!(out, "hl.dsp.exec_cmd(\"playerctl --all-players next\")");
         assert_eq!(
             describe_action(&out).as_deref(),
             Some("Playerctl Next (all)")

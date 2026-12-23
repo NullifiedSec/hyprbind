@@ -285,11 +285,7 @@ pub fn build_env_submap_pages(
     }
 }
 
-pub fn render_env_list(
-    state: &Rc<RefCell<Option<BindCollection>>>,
-    list: &ListBox,
-    filter: &str,
-) {
+pub fn render_env_list(state: &Rc<RefCell<Option<BindCollection>>>, list: &ListBox, filter: &str) {
     while let Some(child) = list.first_child() {
         list.remove(&child);
     }
@@ -491,9 +487,7 @@ where
         .modal(true)
         .default_width(420)
         .build();
-    let name_entry = Entry::builder()
-        .placeholder_text("resize")
-        .build();
+    let name_entry = Entry::builder().placeholder_text("resize").build();
     let status = Label::builder()
         .label("Creates an empty hl.define_submap in the managed-submaps section. Then Add binds with that submap selected.")
         .wrap(true)

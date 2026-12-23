@@ -197,8 +197,9 @@ pub fn start() -> Result<String, WaybarError> {
         } else {
             cmd.stderr(Stdio::null());
         }
-        cmd.spawn()
-            .map_err(|e| WaybarError::Message(format!("failed to launch waybar via setsid: {e}")))?;
+        cmd.spawn().map_err(|e| {
+            WaybarError::Message(format!("failed to launch waybar via setsid: {e}"))
+        })?;
         "setsid -f waybar"
     } else {
         let log_redirect = log_path
@@ -206,10 +207,7 @@ pub fn start() -> Result<String, WaybarError> {
             .map(|p| format!("\"{}\"", p.display()))
             .unwrap_or_else(|| "/dev/null".into());
         Command::new("sh")
-            .args([
-                "-c",
-                &format!("waybar >/dev/null 2>{log_redirect} &"),
-            ])
+            .args(["-c", &format!("waybar >/dev/null 2>{log_redirect} &")])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -349,7 +347,8 @@ pub fn parse_jsonc(text: &str) -> Result<Value, WaybarError> {
 }
 
 fn load_style(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|_| crate::experimental::waybar::style::DEFAULT_STYLE.to_string())
+    fs::read_to_string(path)
+        .unwrap_or_else(|_| crate::experimental::waybar::style::DEFAULT_STYLE.to_string())
 }
 
 fn resolve_includes(dir: &Path, includes: &[Value]) -> Vec<PathBuf> {
@@ -357,11 +356,7 @@ fn resolve_includes(dir: &Path, includes: &[Value]) -> Vec<PathBuf> {
     for v in includes {
         let Some(s) = v.as_str() else { continue };
         let p = PathBuf::from(s);
-        let resolved = if p.is_absolute() {
-            p
-        } else {
-            dir.join(p)
-        };
+        let resolved = if p.is_absolute() { p } else { dir.join(p) };
         if resolved.is_file() {
             paths.push(resolved);
         }
@@ -430,9 +425,7 @@ pub fn load() -> Result<WaybarModel, WaybarError> {
         Value::Object(map) => Value::Object(map),
         Value::Array(arr) => {
             root_is_array = true;
-            notes.push(
-                "Config is a multi-bar array; editing bar [0] only.".into(),
-            );
+            notes.push("Config is a multi-bar array; editing bar [0] only.".into());
             arr.into_iter()
                 .next()
                 .unwrap_or_else(|| Value::Object(Map::new()))

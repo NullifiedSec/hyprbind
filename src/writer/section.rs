@@ -4,7 +4,7 @@
 //! blocks. The ensure/insert/replace primitives preserve any user-written Lua
 //! outside the markers.
 
-use crate::writer::error::{ok_result, write_config_atomic, WriteError, WriteResult};
+use crate::writer::error::{WriteError, WriteResult, ok_result, write_config_atomic};
 
 pub const MANAGED_BINDS_BEGIN: &str = "-- >>> hyprbinds:managed-binds";
 pub const MANAGED_BINDS_END: &str = "-- <<< hyprbinds:managed-binds";

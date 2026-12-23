@@ -8,11 +8,9 @@ use std::path::Path;
 
 use crate::keys::lua_string_literal;
 use crate::startup::StartupEntry;
-use crate::writer::error::{ok_result, write_config_atomic, WriteError, WriteMode, WriteResult};
+use crate::writer::error::{WriteError, WriteMode, WriteResult, ok_result, write_config_atomic};
 use crate::writer::locate::find_call_span;
-use crate::writer::section::{
-    ensure_managed_section, MANAGED_STARTUP_BEGIN, MANAGED_STARTUP_END,
-};
+use crate::writer::section::{MANAGED_STARTUP_BEGIN, MANAGED_STARTUP_END, ensure_managed_section};
 
 pub(crate) fn normalize_when(when: &str) -> Result<&'static str, WriteError> {
     match when.trim().to_ascii_lowercase().as_str() {
@@ -59,11 +57,7 @@ fn ensure_startup_section(source: &str) -> String {
     source
 }
 
-fn insert_into_startup_when(
-    source: &str,
-    when: &str,
-    line: &str,
-) -> Result<String, WriteError> {
+fn insert_into_startup_when(source: &str, when: &str, line: &str) -> Result<String, WriteError> {
     let mut source = ensure_startup_section(source);
     let Some(begin_idx) = source.find(MANAGED_STARTUP_BEGIN) else {
         return Err(WriteError::Invalid(
@@ -162,7 +156,9 @@ pub fn save_startup(
     }
     let new_when = normalize_when(when)?;
     if entry.source_file.is_empty() || entry.source_line == 0 {
-        return Err(WriteError::Invalid("startup entry has no source location".into()));
+        return Err(WriteError::Invalid(
+            "startup entry has no source location".into(),
+        ));
     }
     let path = Path::new(&entry.source_file);
     if !path.is_file() {
@@ -195,7 +191,9 @@ pub fn save_startup(
 
 pub fn delete_startup(entry: &StartupEntry) -> Result<WriteResult, WriteError> {
     if entry.source_file.is_empty() || entry.source_line == 0 {
-        return Err(WriteError::Invalid("startup entry has no source location".into()));
+        return Err(WriteError::Invalid(
+            "startup entry has no source location".into(),
+        ));
     }
     let path = Path::new(&entry.source_file);
     if !path.is_file() {

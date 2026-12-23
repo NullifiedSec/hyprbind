@@ -153,7 +153,10 @@ pub fn matches(
     entry.message.to_ascii_lowercase().contains(&q)
         || entry.identifier.to_ascii_lowercase().contains(&q)
         || entry.unit.to_ascii_lowercase().contains(&q)
-        || entry.tags.iter().any(|t| t.to_ascii_lowercase().contains(&q))
+        || entry
+            .tags
+            .iter()
+            .any(|t| t.to_ascii_lowercase().contains(&q))
 }
 
 pub fn known_tags(entries: &[LogEntry]) -> Vec<String> {
@@ -277,9 +280,7 @@ fn message_field(v: &Value) -> Option<String> {
 
 fn first_non_empty(v: &Value, keys: &[&str]) -> String {
     keys.iter()
-        .find_map(|k| {
-            field_string(v, k).filter(|s| !s.is_empty())
-        })
+        .find_map(|k| field_string(v, k).filter(|s| !s.is_empty()))
         .unwrap_or_default()
 }
 
@@ -296,9 +297,7 @@ fn format_epoch_utc(secs: i64, millis: u32) -> String {
         return format!("{secs}.{millis:03}");
     }
     let (year, mon, day, hour, min, sec) = utc_parts(secs as u64);
-    format!(
-        "{year:04}-{mon:02}-{day:02} {hour:02}:{min:02}:{sec:02}.{millis:03}"
-    )
+    format!("{year:04}-{mon:02}-{day:02} {hour:02}:{min:02}:{sec:02}.{millis:03}")
 }
 
 fn utc_parts(secs: u64) -> (u32, u32, u32, u32, u32, u32) {
@@ -422,12 +421,7 @@ mod tests {
             tags: vec!["info".into(), "pipewire".into()],
             raw_priority: 6,
         };
-        assert!(matches(
-            &entry,
-            "pipewire",
-            SeverityFilter::All,
-            ""
-        ));
+        assert!(matches(&entry, "pipewire", SeverityFilter::All, ""));
         assert!(matches(&entry, "", SeverityFilter::All, "pipewire"));
         assert!(!matches(&entry, "", SeverityFilter::Errors, ""));
     }

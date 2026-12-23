@@ -3,12 +3,12 @@
 
 use crate::debounce::Debouncer;
 use crate::dialog;
-use crate::experimental::via::{
-    self, BoardCapabilities, Combo, DiscoveredDevice, KeyOverride, KeymapSnapshot, LightingSnapshot,
-    TapDance, ViaDefinition,
-};
 use crate::experimental::via::studio_ui;
 use crate::experimental::via::vial_ui;
+use crate::experimental::via::{
+    self, BoardCapabilities, Combo, DiscoveredDevice, KeyOverride, KeymapSnapshot,
+    LightingSnapshot, TapDance, ViaDefinition,
+};
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
@@ -282,7 +282,8 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
             })
         })
     };
-    let studio_tab = super::studio_ui::build_studio_tab(Rc::clone(&get_vid_pid), Rc::clone(&status));
+    let studio_tab =
+        super::studio_ui::build_studio_tab(Rc::clone(&get_vid_pid), Rc::clone(&status));
     hub.append_page(&studio_tab.page, Some(&Label::new(Some("Studio"))));
     let sync_studio = studio_tab.sync;
 
@@ -524,9 +525,8 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
 
             let Some(light) = st.lighting.clone() else {
                 drop(st);
-                light_info.set_text(
-                    "No lighting channel on this device (or keyboard not connected).",
-                );
+                light_info
+                    .set_text("No lighting channel on this device (or keyboard not connected).");
                 brightness_scale.set_sensitive(false);
                 speed_scale.set_sensitive(false);
                 hue_scale.set_sensitive(false);
@@ -553,10 +553,7 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
             hue_scale.set_value(light.hue as f64);
             sat_scale.set_value(light.saturation as f64);
 
-            let idx = ids
-                .iter()
-                .position(|id| *id == light.effect)
-                .unwrap_or(0);
+            let idx = ids.iter().position(|id| *id == light.effect).unwrap_or(0);
             effect_dd.set_selected(idx as u32);
 
             let show_speed = light.effect != 0;
@@ -788,9 +785,7 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
                     Ok(def) => {
                         let mut st = state.borrow_mut();
                         let name = def.name.clone();
-                        if let Some(i) =
-                            via::find_definition_for(&st.definitions, vid, pid)
-                        {
+                        if let Some(i) = via::find_definition_for(&st.definitions, vid, pid) {
                             st.definitions[i] = def;
                             st.def_idx = Some(i);
                         } else {
@@ -802,10 +797,7 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
                             .definitions
                             .iter()
                             .map(|d| {
-                                format!(
-                                    "{} ({:04X}:{:04X})",
-                                    d.name, d.vendor_id, d.product_id
-                                )
+                                format!("{} ({:04X}:{:04X})", d.name, d.vendor_id, d.product_id)
                             })
                             .collect();
                         let list = StringList::new(
@@ -841,8 +833,7 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
                     st.combos.clear();
                 }
                 if caps.is_vial && caps.key_override > 0 {
-                    st.key_overrides =
-                        via::read_key_overrides(vid, pid).unwrap_or_default();
+                    st.key_overrides = via::read_key_overrides(vid, pid).unwrap_or_default();
                 } else {
                     st.key_overrides.clear();
                 }
@@ -850,9 +841,7 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
             sync_vial_from_state();
 
             if caps.is_vial {
-                let p = vial_info
-                    .map(|v| v.protocol_version)
-                    .unwrap_or(0);
+                let p = vial_info.map(|v| v.protocol_version).unwrap_or(0);
                 format!(
                     "Vial p={p} · TD={} · Combo={} · KO={}",
                     caps.tap_dance, caps.combo, caps.key_override
@@ -990,28 +979,19 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
                             } else {
                                 "VIA keyboard"
                             };
-                            format!(
-                                "{} ({:04X}:{:04X})",
-                                name, d.vendor_id, d.product_id
-                            )
+                            format!("{} ({:04X}:{:04X})", name, d.vendor_id, d.product_id)
                         })
                         .collect()
                 };
-                let list = StringList::new(
-                    &dev_labels
-                        .iter()
-                        .map(|s| s.as_str())
-                        .collect::<Vec<_>>(),
-                );
+                let list =
+                    StringList::new(&dev_labels.iter().map(|s| s.as_str()).collect::<Vec<_>>());
                 device_dd.set_model(Some(&list));
 
                 // Prefer previously selected device, else first.
                 let device_idx = if st.devices.is_empty() {
                     None
                 } else {
-                    st.device_idx
-                        .filter(|&i| i < st.devices.len())
-                        .or(Some(0))
+                    st.device_idx.filter(|&i| i < st.devices.len()).or(Some(0))
                 };
                 st.device_idx = device_idx;
                 if let Some(i) = device_idx {
@@ -1024,20 +1004,11 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
                 } else {
                     st.definitions
                         .iter()
-                        .map(|d| {
-                            format!(
-                                "{} ({:04X}:{:04X})",
-                                d.name, d.vendor_id, d.product_id
-                            )
-                        })
+                        .map(|d| format!("{} ({:04X}:{:04X})", d.name, d.vendor_id, d.product_id))
                         .collect()
                 };
-                let list = StringList::new(
-                    &def_labels
-                        .iter()
-                        .map(|s| s.as_str())
-                        .collect::<Vec<_>>(),
-                );
+                let list =
+                    StringList::new(&def_labels.iter().map(|s| s.as_str()).collect::<Vec<_>>());
                 def_dd.set_model(Some(&list));
 
                 let matched = device_idx.and_then(|di| {
@@ -1134,11 +1105,7 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
                 }
                 match via::import_definition(&path) {
                     Ok(def) => {
-                        status(format!(
-                            "Imported {} → {}",
-                            def.name,
-                            def.path.display()
-                        ));
+                        status(format!("Imported {} → {}", def.name, def.path.display()));
                         refresh_all();
                     }
                     Err(e) => status(format!("Import failed: {e}")),
@@ -1174,8 +1141,7 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
             }
             st.device_idx = Some(idx);
             let d = st.devices[idx].clone();
-            if let Some(mi) = via::find_definition_for(&st.definitions, d.vendor_id, d.product_id)
-            {
+            if let Some(mi) = via::find_definition_for(&st.definitions, d.vendor_id, d.product_id) {
                 st.def_idx = Some(mi);
                 suppress_dd.set(true);
                 def_dd.set_selected(mi as u32);
@@ -1297,9 +1263,7 @@ pub fn build_via_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> 
 
             match via::set_keycode(vid, pid, layer, row, col, code) {
                 Ok(()) => {
-                    status(format!(
-                        "Wrote 0x{code:04X} → L{layer} ({row},{col})"
-                    ));
+                    status(format!("Wrote 0x{code:04X} → L{layer} ({row},{col})"));
                     load_keymap_from_device();
                 }
                 Err(e) => status(format!("VIA write failed: {e}")),
@@ -1454,10 +1418,9 @@ fn set_color_swatch(frame: &Frame, hue: u8, sat: u8) {
     );
     let provider = gtk4::CssProvider::new();
     provider.load_from_string(&css);
-    frame.style_context().add_provider(
-        &provider,
-        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
-    );
+    frame
+        .style_context()
+        .add_provider(&provider, gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION);
 }
 
 fn parse_hex_keycode(s: &str) -> Result<u16, ()> {

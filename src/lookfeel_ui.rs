@@ -10,7 +10,7 @@ use gtk4::{
     Adjustment, Box as GtkBox, Button, CheckButton, Entry, Label, Orientation, Scale,
     ScrolledWindow, Separator, Switch, Window,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -160,10 +160,7 @@ fn build_live_eval(w: &LookFeelWidgets) -> String {
     let inactive = w.inactive_border.text().to_string();
     let mut color_bits = Vec::new();
     if !active.trim().is_empty() {
-        color_bits.push(format!(
-            "active_border = \"{}\"",
-            lua_escape(active.trim())
-        ));
+        color_bits.push(format!("active_border = \"{}\"", lua_escape(active.trim())));
     }
     if !inactive.trim().is_empty() {
         color_bits.push(format!(
@@ -203,22 +200,30 @@ fn load_widgets(w: &LookFeelWidgets, merged: &Value, filling: &Cell<bool>) {
     w.border_size
         .adjustment()
         .set_value(settings_config::get_i64(merged, &["general", "border_size"], 1) as f64);
-    w.rounding
-        .adjustment()
-        .set_value(settings_config::get_i64(merged, &["decoration", "rounding"], 10) as f64);
-    w.active_opacity.adjustment().set_value(settings_config::get_f64(
+    w.rounding.adjustment().set_value(settings_config::get_i64(
         merged,
-        &["decoration", "active_opacity"],
-        1.0,
-    ));
-    w.inactive_opacity.adjustment().set_value(settings_config::get_f64(
-        merged,
-        &["decoration", "inactive_opacity"],
-        1.0,
-    ));
-    w.blur_size
+        &["decoration", "rounding"],
+        10,
+    ) as f64);
+    w.active_opacity
         .adjustment()
-        .set_value(settings_config::get_i64(merged, &["decoration", "blur", "size"], 3) as f64);
+        .set_value(settings_config::get_f64(
+            merged,
+            &["decoration", "active_opacity"],
+            1.0,
+        ));
+    w.inactive_opacity
+        .adjustment()
+        .set_value(settings_config::get_f64(
+            merged,
+            &["decoration", "inactive_opacity"],
+            1.0,
+        ));
+    w.blur_size.adjustment().set_value(settings_config::get_i64(
+        merged,
+        &["decoration", "blur", "size"],
+        3,
+    ) as f64);
     w.blur_enabled.set_active(settings_config::get_bool(
         merged,
         &["decoration", "blur", "enabled"],
@@ -409,12 +414,18 @@ pub fn build_lookfeel_page(
         .css_classes(["suggested-action"])
         .build();
 
-    let preset_compact = Button::builder().label("Compact").css_classes(["flat"]).build();
+    let preset_compact = Button::builder()
+        .label("Compact")
+        .css_classes(["flat"])
+        .build();
     let preset_comfy = Button::builder()
         .label("Comfortable")
         .css_classes(["flat"])
         .build();
-    let preset_space = Button::builder().label("Spacious").css_classes(["flat"]).build();
+    let preset_space = Button::builder()
+        .label("Spacious")
+        .css_classes(["flat"])
+        .build();
 
     let presets = GtkBox::new(Orientation::Horizontal, 6);
     presets.append(
@@ -440,21 +451,13 @@ pub fn build_lookfeel_page(
     let spacing_card = settings_card(
         "Spacing & windows",
         &[
-            settings_row(
-                "Inner gaps",
-                "Space between tiled windows",
-                &gaps_in,
-            ),
+            settings_row("Inner gaps", "Space between tiled windows", &gaps_in),
             settings_row(
                 "Outer gaps",
                 "Space between windows and screen edges",
                 &gaps_out,
             ),
-            settings_row(
-                "Border size",
-                "Thickness of window borders",
-                &border_size,
-            ),
+            settings_row("Border size", "Thickness of window borders", &border_size),
             settings_row(
                 "Corner rounding",
                 "How round window corners appear",

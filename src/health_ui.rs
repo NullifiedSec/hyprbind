@@ -16,10 +16,7 @@ pub struct HealthPage {
     pub developer_toggle: CheckButton,
 }
 
-pub fn build_health_page(
-    status: Rc<dyn Fn(String)>,
-    developer_mode: bool,
-) -> HealthPage {
+pub fn build_health_page(status: Rc<dyn Fn(String)>, developer_mode: bool) -> HealthPage {
     let summary = Label::builder()
         .label("Run checks to inspect session, screenshare portals, and audio.")
         .halign(gtk4::Align::Start)
@@ -112,9 +109,7 @@ pub fn build_health_page(
                 "{ok} ok · {warn} warnings · {fail} failures · {} checks",
                 results.len()
             ));
-            status(format!(
-                "Health: {ok} ok, {warn} warnings, {fail} failures"
-            ));
+            status(format!("Health: {ok} ok, {warn} warnings, {fail} failures"));
 
             *last_report.borrow_mut() = format_report(&results);
             copy_all_btn.set_sensitive(true);
@@ -271,14 +266,20 @@ fn check_row(check: &CheckResult, status: Rc<dyn Fn(String)>) -> ListBoxRow {
 
 fn format_report(results: &[CheckResult]) -> String {
     let (ok, warn, fail) = health::summarize(results);
-    let mut out = format!("Hyprbinds health report\n{ok} ok · {warn} warnings · {fail} failures\n\n");
+    let mut out =
+        format!("Hyprbinds health report\n{ok} ok · {warn} warnings · {fail} failures\n\n");
     let mut last = "";
     for r in results {
         if r.category != last {
             last = r.category;
             out.push_str(&format!("## {}\n", r.category));
         }
-        out.push_str(&format!("[{}] {}\n  {}\n", r.severity.label(), r.title, r.detail));
+        out.push_str(&format!(
+            "[{}] {}\n  {}\n",
+            r.severity.label(),
+            r.title,
+            r.detail
+        ));
         if let Some(h) = &r.fix_hint {
             out.push_str(&format!("  hint: {h}\n"));
         }

@@ -38,10 +38,7 @@ pub fn build_bundle_page(
         .active(true)
         .tooltip_text("Binds, rules, monitors, config overrides, env, startup, …")
         .build();
-    let waybar_cb = CheckButton::builder()
-        .label("Waybar")
-        .active(true)
-        .build();
+    let waybar_cb = CheckButton::builder().label("Waybar").active(true).build();
     let app_cb = CheckButton::builder()
         .label("App prefs")
         .active(true)

@@ -11,13 +11,13 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::spec::{self, SpecItem};
-use crate::writer::error::{ok_result, write_config_atomic, WriteError, WriteMode, WriteResult};
+use crate::writer::error::{WriteError, WriteMode, WriteResult, ok_result, write_config_atomic};
 use crate::writer::locate::{find_call_span, statement_cut_range};
 use crate::writer::section::{
-    insert_into_managed_section, MANAGED_ANIMS_BEGIN, MANAGED_ANIMS_END, MANAGED_CURVES_BEGIN,
-    MANAGED_CURVES_END, MANAGED_DEVICES_BEGIN, MANAGED_DEVICES_END, MANAGED_GESTURES_BEGIN,
-    MANAGED_GESTURES_END, MANAGED_MONITORS_BEGIN, MANAGED_MONITORS_END, MANAGED_WS_RULES_BEGIN,
-    MANAGED_WS_RULES_END,
+    MANAGED_ANIMS_BEGIN, MANAGED_ANIMS_END, MANAGED_CURVES_BEGIN, MANAGED_CURVES_END,
+    MANAGED_DEVICES_BEGIN, MANAGED_DEVICES_END, MANAGED_GESTURES_BEGIN, MANAGED_GESTURES_END,
+    MANAGED_MONITORS_BEGIN, MANAGED_MONITORS_END, MANAGED_WS_RULES_BEGIN, MANAGED_WS_RULES_END,
+    insert_into_managed_section,
 };
 
 pub fn add_spec_call(
@@ -304,7 +304,8 @@ pub fn add_curve(
     }
     let source = std::fs::read_to_string(config_path)?;
     let block = spec::format_curve_call(name, fields);
-    let updated = insert_into_managed_section(&source, MANAGED_CURVES_BEGIN, MANAGED_CURVES_END, &block)?;
+    let updated =
+        insert_into_managed_section(&source, MANAGED_CURVES_BEGIN, MANAGED_CURVES_END, &block)?;
     write_config_atomic(config_path, &updated)?;
     Ok(ok_result(
         config_path.display().to_string(),

@@ -273,10 +273,7 @@ pub fn enable_shell(kind: ShellKind) -> Result<String, StarshipError> {
         backup::snapshot_before_write(&path)?;
     }
 
-    let block = format!(
-        "\n{MARK_START}\n{}\n{MARK_END}\n",
-        init_line(kind)
-    );
+    let block = format!("\n{MARK_START}\n{}\n{MARK_END}\n", init_line(kind));
 
     // If unmanaged init exists, leave it and still add managed block only when absent —
     // prefer wrapping: remove unmanaged? Safer to refuse and ask user to Remove first.

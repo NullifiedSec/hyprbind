@@ -12,17 +12,17 @@ use crate::keys::lua_string_literal;
 use crate::settings_config;
 use crate::spec;
 use crate::window_rules;
-use crate::writer::error::{ok_result, write_config_atomic, WriteError, WriteMode, WriteResult};
+use crate::writer::error::{WriteError, WriteMode, WriteResult, ok_result, write_config_atomic};
 use crate::writer::lua_text::{format_action, format_keys, format_opts, is_lua_ident};
 use crate::writer::section::{
-    join_section_entries, replace_managed_section_contents, MANAGED_ANIMS_BEGIN, MANAGED_ANIMS_END,
-    MANAGED_BINDS_BEGIN, MANAGED_BINDS_END, MANAGED_CONFIG_BEGIN, MANAGED_CONFIG_END,
-    MANAGED_CURVES_BEGIN, MANAGED_CURVES_END, MANAGED_DEVICES_BEGIN, MANAGED_DEVICES_END,
-    MANAGED_ENV_BEGIN, MANAGED_ENV_END, MANAGED_GESTURES_BEGIN, MANAGED_GESTURES_END,
-    MANAGED_LAYER_RULES_BEGIN, MANAGED_LAYER_RULES_END, MANAGED_MONITORS_BEGIN,
-    MANAGED_MONITORS_END, MANAGED_RULES_BEGIN, MANAGED_RULES_END, MANAGED_STARTUP_BEGIN,
-    MANAGED_STARTUP_END, MANAGED_SUBMAPS_BEGIN, MANAGED_SUBMAPS_END, MANAGED_VARS_BEGIN,
-    MANAGED_VARS_END, MANAGED_WS_RULES_BEGIN, MANAGED_WS_RULES_END,
+    MANAGED_ANIMS_BEGIN, MANAGED_ANIMS_END, MANAGED_BINDS_BEGIN, MANAGED_BINDS_END,
+    MANAGED_CONFIG_BEGIN, MANAGED_CONFIG_END, MANAGED_CURVES_BEGIN, MANAGED_CURVES_END,
+    MANAGED_DEVICES_BEGIN, MANAGED_DEVICES_END, MANAGED_ENV_BEGIN, MANAGED_ENV_END,
+    MANAGED_GESTURES_BEGIN, MANAGED_GESTURES_END, MANAGED_LAYER_RULES_BEGIN,
+    MANAGED_LAYER_RULES_END, MANAGED_MONITORS_BEGIN, MANAGED_MONITORS_END, MANAGED_RULES_BEGIN,
+    MANAGED_RULES_END, MANAGED_STARTUP_BEGIN, MANAGED_STARTUP_END, MANAGED_SUBMAPS_BEGIN,
+    MANAGED_SUBMAPS_END, MANAGED_VARS_BEGIN, MANAGED_VARS_END, MANAGED_WS_RULES_BEGIN,
+    MANAGED_WS_RULES_END, join_section_entries, replace_managed_section_contents,
 };
 use crate::writer::startup::{format_exec_cmd_line, normalize_when};
 
@@ -54,10 +54,7 @@ pub fn apply_collection(
             if name.is_empty() || !is_lua_ident(name) {
                 continue;
             }
-            lines.push(format!(
-                "local {name} = {}",
-                lua_string_literal(&var.value)
-            ));
+            lines.push(format!("local {name} = {}", lua_string_literal(&var.value)));
         }
         source = replace_managed_section_contents(
             &source,
@@ -70,7 +67,11 @@ pub fn apply_collection(
     // --- Root binds (empty submap) ---
     {
         let mut lines = Vec::new();
-        for bind in collection.binds.iter().filter(|b| b.submap.trim().is_empty()) {
+        for bind in collection
+            .binds
+            .iter()
+            .filter(|b| b.submap.trim().is_empty())
+        {
             if let Some(line) = format_bind_line(bind) {
                 lines.push(line);
             }
@@ -219,12 +220,8 @@ pub fn apply_collection(
             if rule.match_props.is_empty() && rule.effects.is_empty() {
                 continue;
             }
-            let block = window_rules::format_lua_rule(
-                &rule.name,
-                &rule.match_props,
-                &rule.effects,
-            )
-            .replacen("hl.window_rule", "hl.layer_rule", 1);
+            let block = window_rules::format_lua_rule(&rule.name, &rule.match_props, &rule.effects)
+                .replacen("hl.window_rule", "hl.layer_rule", 1);
             blocks.push(block);
         }
         source = replace_managed_section_contents(
@@ -281,22 +278,14 @@ pub fn apply_collection(
             }
             let name = if use_name {
                 let n = item.name.trim();
-                if n.is_empty() {
-                    None
-                } else {
-                    Some(n)
-                }
+                if n.is_empty() { None } else { Some(n) }
             } else {
                 None
             };
             blocks.push(spec::format_call(fn_name, &item.fields, name));
         }
-        source = replace_managed_section_contents(
-            &source,
-            begin,
-            end,
-            &join_section_entries(&blocks),
-        )?;
+        source =
+            replace_managed_section_contents(&source, begin, end, &join_section_entries(&blocks))?;
     }
 
     // --- Curves ---

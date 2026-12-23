@@ -293,10 +293,7 @@ window#waybar {{ background-color: {bar_bg}; color: {bar_fg}; }}\n\
 }
 
 fn unquote(s: &str) -> String {
-    s.trim()
-        .trim_matches('"')
-        .trim_matches('\'')
-        .to_string()
+    s.trim().trim_matches('"').trim_matches('\'').to_string()
 }
 
 fn extract_color_from_border(border: &str) -> Option<String> {
@@ -323,7 +320,8 @@ fn find_block<'a>(css: &'a str, selector: &str) -> Option<(usize, usize)> {
         // Allow comma-separated selector lists containing our selector.
         let brace_rel = trimmed.find('{')?;
         // Heuristic: selector should appear before `{` without another `{`.
-        let between = &css[start..start + selector.len() + (after.len() - trimmed.len()) + brace_rel];
+        let between =
+            &css[start..start + selector.len() + (after.len() - trimmed.len()) + brace_rel];
         if between.contains('{') {
             offset = start + selector.len();
             search = &css[offset..];
@@ -479,7 +477,6 @@ mod tests {
     }
 }
 
-
 /// Per-state colors for `#workspaces button…` (fg / bg).
 #[derive(Debug, Clone)]
 pub struct WorkspaceStateColors {
@@ -610,8 +607,11 @@ fn replace_managed_block(css: &str, start_mark: &str, end_mark: &str, body: &str
 /// Remove `#workspaces button.active { … }` lines from the tokens managed block so
 /// they cannot override workspace colors.
 fn scrub_workspace_rules_from_tokens(css: &str) -> String {
-    let Some(section) = managed_section(css, "/* >>> hyprbinds:waybar-tokens */", "/* <<< hyprbinds:waybar-tokens */")
-    else {
+    let Some(section) = managed_section(
+        css,
+        "/* >>> hyprbinds:waybar-tokens */",
+        "/* <<< hyprbinds:waybar-tokens */",
+    ) else {
         return css.to_string();
     };
     let mut cleaned = String::new();
@@ -661,9 +661,7 @@ fn sync_selector_colors(css: &str, selector: &str, fg: &str, bg: &str) -> String
     let mut out = css.to_string();
     if !block_exists(&out, selector) {
         // Insert a small rule before the managed workspaces block (or at end).
-        let rule = format!(
-            "\n{selector} {{\n    color: {fg};\n    background-color: {bg};\n}}\n"
-        );
+        let rule = format!("\n{selector} {{\n    color: {fg};\n    background-color: {bg};\n}}\n");
         if let Some(idx) = out.find(WS_MARK_START) {
             out.insert_str(idx, &rule);
         } else {
@@ -685,7 +683,12 @@ pub fn apply_workspace_colors(css: &str, colors: &WorkspaceStateColors) -> Strin
 
     // Keep legacy selectors in sync so the file isn't confusing and extract fallbacks work.
     // Order of sync doesn't matter here; the managed block is the authoritative cascade.
-    out = sync_selector_colors(&out, "#workspaces button", &colors.default_fg, &colors.default_bg);
+    out = sync_selector_colors(
+        &out,
+        "#workspaces button",
+        &colors.default_fg,
+        &colors.default_bg,
+    );
     out = sync_selector_colors(
         &out,
         "#workspaces button:hover",
@@ -785,4 +788,3 @@ pub fn apply_workspace_colors(css: &str, colors: &WorkspaceStateColors) -> Strin
     );
     replace_managed_block(&out, WS_MARK_START, WS_MARK_END, &block)
 }
-

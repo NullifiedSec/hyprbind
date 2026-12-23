@@ -4,9 +4,9 @@ use std::path::Path;
 
 use crate::env::EnvVar;
 use crate::keys::lua_string_literal;
-use crate::writer::error::{ok_result, write_config_atomic, WriteError, WriteMode, WriteResult};
+use crate::writer::error::{WriteError, WriteMode, WriteResult, ok_result, write_config_atomic};
 use crate::writer::locate::find_call_span;
-use crate::writer::section::{append_into_section, MANAGED_ENV_BEGIN, MANAGED_ENV_END};
+use crate::writer::section::{MANAGED_ENV_BEGIN, MANAGED_ENV_END, append_into_section};
 
 pub fn add_env(config_path: &Path, name: &str, value: &str) -> Result<WriteResult, WriteError> {
     let name = name.trim();
@@ -99,10 +99,8 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .expect("clock")
             .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "hyprbinds-env-{}-{stamp}.lua",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("hyprbinds-env-{}-{stamp}.lua", std::process::id()));
         std::fs::write(
             &path,
             "-- >>> hyprbinds:managed-env\n-- <<< hyprbinds:managed-env\n",

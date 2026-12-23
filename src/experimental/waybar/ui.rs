@@ -24,10 +24,7 @@ struct StudioState {
     selected_module: Option<String>,
 }
 
-pub fn build_waybar_page(
-    parent: &impl IsA<Window>,
-    status: Rc<dyn Fn(String)>,
-) -> WaybarPage {
+pub fn build_waybar_page(parent: &impl IsA<Window>, status: Rc<dyn Fn(String)>) -> WaybarPage {
     let parent_window = parent.clone().upcast::<Window>();
     let model = waybar::load().unwrap_or_else(|e| {
         let cfg = waybar::discover_config_path()
@@ -115,10 +112,7 @@ pub fn build_waybar_page(
         .build();
 
     let notebook = Notebook::new();
-    notebook.append_page(
-        &wrap_scroll(&bar_body),
-        Some(&Label::new(Some("Bar"))),
-    );
+    notebook.append_page(&wrap_scroll(&bar_body), Some(&Label::new(Some("Bar"))));
     notebook.append_page(
         &wrap_scroll(&layout_body),
         Some(&Label::new(Some("Layout"))),
@@ -127,10 +121,7 @@ pub fn build_waybar_page(
         &wrap_scroll(&modules_body),
         Some(&Label::new(Some("Modules"))),
     );
-    notebook.append_page(
-        &wrap_scroll(&style_body),
-        Some(&Label::new(Some("Style"))),
-    );
+    notebook.append_page(&wrap_scroll(&style_body), Some(&Label::new(Some("Style"))));
     notebook.append_page(
         &wrap_scroll(&themes_body),
         Some(&Label::new(Some("Themes"))),
@@ -210,13 +201,7 @@ pub fn build_waybar_page(
                 &parent_window,
             );
             rebuild_layout_tab(&layout_body, &state, &refresh_ui, &status);
-            rebuild_modules_tab(
-                &modules_body,
-                &state,
-                &refresh_ui,
-                &status,
-                &parent_window,
-            );
+            rebuild_modules_tab(&modules_body, &state, &refresh_ui, &status, &parent_window);
             rebuild_style_tab(&style_body, &state, &refresh_ui, &status, &parent_window);
             rebuild_themes_tab(&themes_body, &state, &refresh_ui, &status);
             refresh_busy.set(false);
@@ -336,11 +321,13 @@ pub fn build_waybar_page(
         .vexpand(true)
         .build();
     content.append(&meta);
-    content.append(&Label::builder()
-        .label("Live preview")
-        .halign(gtk4::Align::Start)
-        .css_classes(["hyprbinds-settings-card-title"])
-        .build());
+    content.append(
+        &Label::builder()
+            .label("Live preview")
+            .halign(gtk4::Align::Start)
+            .css_classes(["hyprbinds-settings-card-title"])
+            .build(),
+    );
     content.append(&preview);
     content.append(&notebook);
 
@@ -409,12 +396,7 @@ fn rebuild_preview(preview: &GtkBox, state: &Rc<RefCell<StudioState>>) {
     preview.append(&right);
 }
 
-fn zone_preview_box(
-    _tag: &str,
-    model: &WaybarModel,
-    zone: Zone,
-    tokens: &StyleTokens,
-) -> GtkBox {
+fn zone_preview_box(_tag: &str, model: &WaybarModel, zone: Zone, tokens: &StyleTokens) -> GtkBox {
     let row = GtkBox::builder()
         .orientation(Orientation::Horizontal)
         .spacing(4)
@@ -513,7 +495,10 @@ fn rebuild_bar_tab(
     const MODES: &[&str] = &["(default)", "dock", "hide", "invisible", "overlay"];
     const MODE_VALUES: &[&str] = &["", "dock", "hide", "invisible", "overlay"];
 
-    let position = st.model.bar_string("position").unwrap_or_else(|| "top".into());
+    let position = st
+        .model
+        .bar_string("position")
+        .unwrap_or_else(|| "top".into());
     let layer = st.model.bar_string("layer").unwrap_or_else(|| "top".into());
     let mode = st.model.bar_string("mode").unwrap_or_default();
     let height = st.model.bar_i64("height").unwrap_or(30);
@@ -523,10 +508,7 @@ fn rebuild_bar_tab(
     let margin_left = st.model.bar_i64("margin-left").unwrap_or(0);
     let margin_right = st.model.bar_i64("margin-right").unwrap_or(0);
     let exclusive = st.model.bar_bool("exclusive").unwrap_or(true);
-    let reload_style = st
-        .model
-        .bar_bool("reload_style_on_change")
-        .unwrap_or(false);
+    let reload_style = st.model.bar_bool("reload_style_on_change").unwrap_or(false);
     let output = st.model.bar_string("output").unwrap_or_default();
     drop(st);
 
@@ -585,8 +567,7 @@ fn rebuild_bar_tab(
 
     // Layer
     {
-        let (row, _, edit) =
-            editable_value_row("Layer", "GTK layer-shell layer", &layer, true);
+        let (row, _, edit) = editable_value_row("Layer", "GTK layer-shell layer", &layer, true);
         let state = Rc::clone(state);
         let refresh_ui = Rc::clone(refresh_ui);
         let refresh_preview = Rc::clone(refresh_preview);
@@ -775,11 +756,7 @@ fn rebuild_bar_tab(
         let refresh_preview = Rc::clone(refresh_preview);
         let parent = parent.clone();
         edit.connect_clicked(move |_| {
-            let initial = state
-                .borrow()
-                .model
-                .bar_bool("exclusive")
-                .unwrap_or(true);
+            let initial = state.borrow().model.bar_bool("exclusive").unwrap_or(true);
             let state = Rc::clone(&state);
             let refresh_ui = Rc::clone(&refresh_ui);
             let refresh_preview = Rc::clone(&refresh_preview);
@@ -828,10 +805,10 @@ fn rebuild_bar_tab(
                 "Waybar watches style.css",
                 initial,
                 move |active| {
-                    state.borrow_mut().model.set_bar_value(
-                        "reload_style_on_change",
-                        Value::Bool(active),
-                    );
+                    state
+                        .borrow_mut()
+                        .model
+                        .set_bar_value("reload_style_on_change", Value::Bool(active));
                     call_preview(&refresh_preview);
                     call_refresh(&refresh_ui);
                 },
@@ -842,12 +819,8 @@ fn rebuild_bar_tab(
 
     // Output
     {
-        let (row, _, edit) = editable_value_row(
-            "Output",
-            "Limit to one monitor (optional)",
-            &output,
-            true,
-        );
+        let (row, _, edit) =
+            editable_value_row("Output", "Limit to one monitor (optional)", &output, true);
         let state = Rc::clone(state);
         let refresh_ui = Rc::clone(refresh_ui);
         let parent = parent.clone();
@@ -924,11 +897,7 @@ fn rebuild_layout_tab(
                 custom.trim().to_string()
             } else {
                 let idx = add_dd.selected() as usize;
-                addables
-                    .get(idx)
-                    .copied()
-                    .unwrap_or("clock")
-                    .to_string()
+                addables.get(idx).copied().unwrap_or("clock").to_string()
             };
             let zone = match zone_dd.selected() {
                 1 => Zone::Center,
@@ -989,9 +958,7 @@ fn build_zone_editor(
             ModuleOrigin::Included(p) => {
                 format!(
                     "  (include: {})",
-                    p.file_name()
-                        .and_then(|s| s.to_str())
-                        .unwrap_or("…")
+                    p.file_name().and_then(|s| s.to_str()).unwrap_or("…")
                 )
             }
             ModuleOrigin::Primary => String::new(),
@@ -1026,8 +993,11 @@ fn build_zone_editor(
                 call_refresh(&refresh_ui);
             });
         }
-        for (btn, target) in [(&to_l, Zone::Left), (&to_c, Zone::Center), (&to_r, Zone::Right)]
-        {
+        for (btn, target) in [
+            (&to_l, Zone::Left),
+            (&to_c, Zone::Center),
+            (&to_r, Zone::Right),
+        ] {
             let state = Rc::clone(state);
             let refresh_ui = Rc::clone(refresh_ui);
             let status = Rc::clone(status);
@@ -1194,10 +1164,7 @@ fn rebuild_modules_tab(
         &Label::builder()
             .label(&format!(
                 "{} — {name}",
-                schema
-                    .as_ref()
-                    .map(|s| s.label)
-                    .unwrap_or("Module")
+                schema.as_ref().map(|s| s.label).unwrap_or("Module")
             ))
             .halign(gtk4::Align::Start)
             .css_classes(["hyprbinds-settings-card-title"])
@@ -1214,14 +1181,7 @@ fn rebuild_modules_tab(
         );
         for field in schema.fields {
             let row = build_field_row(
-                &name,
-                field,
-                &cfg,
-                readonly,
-                state,
-                refresh_ui,
-                status,
-                parent,
+                &name, field, &cfg, readonly, state, refresh_ui, status, parent,
             );
             form.append(&row);
         }
@@ -1237,10 +1197,7 @@ fn rebuild_modules_tab(
 
     if name == "hyprland/workspaces" && !readonly {
         body.append(&build_workspaces_icons_panel(
-            state,
-            refresh_ui,
-            status,
-            parent,
+            state, refresh_ui, status, parent,
         ));
     }
 
@@ -1279,20 +1236,18 @@ fn rebuild_modules_tab(
                 &format!("Edit raw JSON — {name}"),
                 "Full module object. Cancel discards changes.",
                 &initial,
-                move |text| {
-                    match serde_json::from_str::<Value>(&text) {
-                        Ok(v) => {
-                            let result = state.borrow_mut().model.set_module_config(&name, v);
-                            match result {
-                                Ok(()) => {
-                                    status(format!("Updated {name} from raw JSON"));
-                                    call_refresh(&refresh_ui);
-                                }
-                                Err(e) => status(e),
+                move |text| match serde_json::from_str::<Value>(&text) {
+                    Ok(v) => {
+                        let result = state.borrow_mut().model.set_module_config(&name, v);
+                        match result {
+                            Ok(()) => {
+                                status(format!("Updated {name} from raw JSON"));
+                                call_refresh(&refresh_ui);
                             }
+                            Err(e) => status(e),
                         }
-                        Err(e) => status(format!("Invalid JSON: {e}")),
                     }
+                    Err(e) => status(format!("Invalid JSON: {e}")),
                 },
             );
         });
@@ -1552,10 +1507,7 @@ fn open_bool_edit_dialog(
         .default_height(200)
         .build();
 
-    let check = CheckButton::builder()
-        .label(title)
-        .active(initial)
-        .build();
+    let check = CheckButton::builder().label(title).active(initial).build();
     let hint_lbl = Label::builder()
         .label(hint)
         .wrap(true)
@@ -1794,7 +1746,11 @@ fn editable_value_row(
     edit_sensitive: bool,
 ) -> (GtkBox, Label, Button) {
     let value = Label::builder()
-        .label(if display.is_empty() { "(empty)" } else { display })
+        .label(if display.is_empty() {
+            "(empty)"
+        } else {
+            display
+        })
         .halign(gtk4::Align::End)
         .ellipsize(gtk4::pango::EllipsizeMode::End)
         .max_width_chars(28)
@@ -1811,7 +1767,9 @@ fn editable_value_row(
     (settings_row(title, hint, &controls), value, edit)
 }
 
-fn current_workspace_colors(state: &Rc<RefCell<StudioState>>) -> super::style::WorkspaceStateColors {
+fn current_workspace_colors(
+    state: &Rc<RefCell<StudioState>>,
+) -> super::style::WorkspaceStateColors {
     super::style::extract_workspace_colors(&state.borrow().model.style_css)
 }
 
@@ -1945,10 +1903,7 @@ fn build_workspaces_icons_panel(
         .get("sort-by")
         .and_then(|v| v.as_str())
         .unwrap_or("number");
-    let sort_idx = SORTS
-        .iter()
-        .position(|s| *s == current_sort)
-        .unwrap_or(0);
+    let sort_idx = SORTS.iter().position(|s| *s == current_sort).unwrap_or(0);
     let (sort_row, _sort_value, sort_edit) = editable_value_row(
         "Sort by",
         "Waybar sort-by (use number for 1,2,3…)",
@@ -1974,7 +1929,8 @@ fn build_workspaces_icons_panel(
                     if let Some(v) = SORTS.get(idx as usize) {
                         {
                             let mut st = state.borrow_mut();
-                            if let Some(obj) = ensure_module_object(&mut st, "hyprland/workspaces") {
+                            if let Some(obj) = ensure_module_object(&mut st, "hyprland/workspaces")
+                            {
                                 obj.insert("sort-by".into(), Value::String((*v).into()));
                                 obj.remove("sort-by-number");
                             }
@@ -2116,7 +2072,12 @@ fn build_workspaces_icons_panel(
         ("default", "Default", "Inactive / fallback icon", "○"),
         ("active", "Active", "Currently focused workspace", "●"),
         ("urgent", "Urgent", "Workspace with urgent window", "!"),
-        ("empty", "Empty", "Empty persistent workspace (optional)", ""),
+        (
+            "empty",
+            "Empty",
+            "Empty persistent workspace (optional)",
+            "",
+        ),
     ] {
         let initial = {
             let v = icon_value(&icons, key);
@@ -2151,11 +2112,7 @@ fn build_workspaces_icons_panel(
                             super::modules::default_config_for("hyprland/workspaces")
                         });
                     let v = icon_value(&format_icons_map(&cfg), &key);
-                    if v.is_empty() {
-                        fallback.clone()
-                    } else {
-                        v
-                    }
+                    if v.is_empty() { fallback.clone() } else { v }
                 };
                 open_text_edit_dialog(
                     &parent,
@@ -2241,12 +2198,8 @@ fn build_workspaces_icons_panel(
             "empty_fg" => (ws_colors.empty_fg.clone(), ws_colors.empty_bg.clone()),
             _ => (ws_colors.visible_fg.clone(), ws_colors.visible_bg.clone()),
         };
-        let (row, _value, edit) = editable_value_row(
-            title,
-            hint,
-            &color_display(&fg_init, &bg_init),
-            true,
-        );
+        let (row, _value, edit) =
+            editable_value_row(title, hint, &color_display(&fg_init, &bg_init), true);
         {
             let state = Rc::clone(state);
             let status = Rc::clone(status);
@@ -2424,8 +2377,7 @@ fn build_field_row(
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            let (row, _value, edit) =
-                editable_value_row(&label, &hint, &current, !readonly);
+            let (row, _value, edit) = editable_value_row(&label, &hint, &current, !readonly);
             {
                 let state = Rc::clone(state);
                 let status = Rc::clone(status);
@@ -2591,11 +2543,9 @@ fn build_field_row(
             let display = if text.is_empty() {
                 "(empty)".to_string()
             } else {
-                text.chars().take(40).collect::<String>()
-                    + if text.len() > 40 { "…" } else { "" }
+                text.chars().take(40).collect::<String>() + if text.len() > 40 { "…" } else { "" }
             };
-            let (row, _value, edit) =
-                editable_value_row(&label, &hint, &display, !readonly);
+            let (row, _value, edit) = editable_value_row(&label, &hint, &display, !readonly);
             {
                 let state = Rc::clone(state);
                 let status = Rc::clone(status);

@@ -88,7 +88,11 @@ pub fn set_sink_volume(pct: u8) -> Result<(), String> {
     if command_exists("wpctl") {
         let _ = run_ok(
             "wpctl",
-            &["set-volume", "@DEFAULT_AUDIO_SINK@", &format!("{:.2}", pct as f64 / 100.0)],
+            &[
+                "set-volume",
+                "@DEFAULT_AUDIO_SINK@",
+                &format!("{:.2}", pct as f64 / 100.0),
+            ],
         );
     }
     run_ok(
@@ -146,16 +150,17 @@ pub fn set_default_source(name: &str) -> Result<(), String> {
 pub fn set_stream_volume(id: u32, pct: u8) -> Result<(), String> {
     run_ok(
         "pactl",
-        &["set-sink-input-volume", &id.to_string(), &format!("{}%", pct.min(150))],
+        &[
+            "set-sink-input-volume",
+            &id.to_string(),
+            &format!("{}%", pct.min(150)),
+        ],
     )?;
     Ok(())
 }
 
 pub fn toggle_stream_mute(id: u32) -> Result<(), String> {
-    run_ok(
-        "pactl",
-        &["set-sink-input-mute", &id.to_string(), "toggle"],
-    )?;
+    run_ok("pactl", &["set-sink-input-mute", &id.to_string(), "toggle"])?;
     Ok(())
 }
 
@@ -189,12 +194,7 @@ pub fn open_alsamixer() -> Result<String, String> {
                 .args(["-e", "alsamixer"])
                 .spawn()
                 .map(|_| ())
-                .or_else(|_| {
-                    Command::new(&term)
-                        .arg("alsamixer")
-                        .spawn()
-                        .map(|_| ())
-                });
+                .or_else(|_| Command::new(&term).arg("alsamixer").spawn().map(|_| ()));
             if status.is_ok() {
                 return Ok(format!("Opened alsamixer via {term}"));
             }
@@ -216,11 +216,7 @@ fn volume_of(target: &str) -> Option<(u8, bool)> {
     let out = run_trim("wpctl", &["get-volume", target])?;
     // "Volume: 0.98" or "Volume: 0.98 [MUTED]"
     let muted = out.to_ascii_lowercase().contains("muted");
-    let vol = out
-        .split_whitespace()
-        .nth(1)?
-        .parse::<f64>()
-        .ok()?;
+    let vol = out.split_whitespace().nth(1)?.parse::<f64>().ok()?;
     Some(((vol * 100.0).round().clamp(0.0, 150.0) as u8, muted))
 }
 

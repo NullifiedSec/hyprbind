@@ -89,7 +89,10 @@ pub fn substitute_action_template(action: &str) -> Result<String, String> {
 
 /// Expand `{{var}}` using known values (for preview / recording normalization).
 pub fn expand_template(template: &str, vars: &[ConfigVariable]) -> Result<String, String> {
-    let map: HashMap<&str, &str> = vars.iter().map(|v| (v.name.as_str(), v.value.as_str())).collect();
+    let map: HashMap<&str, &str> = vars
+        .iter()
+        .map(|v| (v.name.as_str(), v.value.as_str()))
+        .collect();
     let mut out = String::new();
     let mut rest = template;
     while let Some(start) = rest.find("{{") {
@@ -150,7 +153,10 @@ pub fn action_to_template(action: &str, vars: &[ConfigVariable]) -> String {
         if var.value.is_empty() {
             continue;
         }
-        let quoted_double = format!("\"{}\"", var.value.replace('\\', "\\\\").replace('"', "\\\""));
+        let quoted_double = format!(
+            "\"{}\"",
+            var.value.replace('\\', "\\\\").replace('"', "\\\"")
+        );
         let quoted_single = format!("'{}'", var.value.replace('\\', "\\\\").replace('\'', "\\'"));
         let token = var.token();
         if result.contains(&quoted_double) {
@@ -216,9 +222,20 @@ pub fn unfinished_var_prefix(text: &str) -> Option<String> {
 }
 
 fn pick_variable<'a>(candidates: &[&'a ConfigVariable]) -> &'a ConfigVariable {
-    const PREFERRED: &[&str] = &["mainMod", "mainmod", "mod", "modifier", "terminal", "menu", "fileManager"];
+    const PREFERRED: &[&str] = &[
+        "mainMod",
+        "mainmod",
+        "mod",
+        "modifier",
+        "terminal",
+        "menu",
+        "fileManager",
+    ];
     for preferred in PREFERRED {
-        if let Some(found) = candidates.iter().find(|v| v.name.eq_ignore_ascii_case(preferred)) {
+        if let Some(found) = candidates
+            .iter()
+            .find(|v| v.name.eq_ignore_ascii_case(preferred))
+        {
             return found;
         }
     }
@@ -294,10 +311,7 @@ mod tests {
             template_to_lua_expr("{{mainMod}} + Q").unwrap(),
             "mainMod .. \" + Q\""
         );
-        assert_eq!(
-            template_to_lua_expr("SUPER + Q").unwrap(),
-            "\"SUPER + Q\""
-        );
+        assert_eq!(template_to_lua_expr("SUPER + Q").unwrap(), "\"SUPER + Q\"");
         assert_eq!(template_to_lua_expr("{{mainMod}}").unwrap(), "mainMod");
     }
 

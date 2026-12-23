@@ -1,6 +1,6 @@
 //! Waybar module catalog and editable field schemas.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldKind {

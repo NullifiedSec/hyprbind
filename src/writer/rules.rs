@@ -9,11 +9,11 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::window_rules::{self, WindowRule};
-use crate::writer::error::{ok_result, write_config_atomic, WriteError, WriteMode, WriteResult};
+use crate::writer::error::{WriteError, WriteMode, WriteResult, ok_result, write_config_atomic};
 use crate::writer::locate::{find_call_span, statement_cut_range};
 use crate::writer::section::{
-    insert_into_managed_section, MANAGED_LAYER_RULES_BEGIN, MANAGED_LAYER_RULES_END,
-    MANAGED_RULES_BEGIN, MANAGED_RULES_END,
+    MANAGED_LAYER_RULES_BEGIN, MANAGED_LAYER_RULES_END, MANAGED_RULES_BEGIN, MANAGED_RULES_END,
+    insert_into_managed_section,
 };
 
 /// Append a new window rule into the managed section (existing config untouched).
@@ -134,10 +134,17 @@ pub fn add_layer_rule(
     }
     let source = std::fs::read_to_string(config_path)?;
     // Reuse window-rule formatter but rename the function.
-    let block = window_rules::format_lua_rule(name, match_props, effects)
-        .replacen("hl.window_rule", "hl.layer_rule", 1);
-    let updated =
-        insert_into_managed_section(&source, MANAGED_LAYER_RULES_BEGIN, MANAGED_LAYER_RULES_END, &block)?;
+    let block = window_rules::format_lua_rule(name, match_props, effects).replacen(
+        "hl.window_rule",
+        "hl.layer_rule",
+        1,
+    );
+    let updated = insert_into_managed_section(
+        &source,
+        MANAGED_LAYER_RULES_BEGIN,
+        MANAGED_LAYER_RULES_END,
+        &block,
+    )?;
     write_config_atomic(config_path, &updated)?;
     Ok(ok_result(
         config_path.display().to_string(),
@@ -167,8 +174,11 @@ pub fn save_layer_rule(
     }
     let source = std::fs::read_to_string(path)?;
     let (start, end) = find_call_span(&source, rule.source_line, "hl.layer_rule")?;
-    let replacement = window_rules::format_lua_rule(name, match_props, effects)
-        .replacen("hl.window_rule", "hl.layer_rule", 1);
+    let replacement = window_rules::format_lua_rule(name, match_props, effects).replacen(
+        "hl.window_rule",
+        "hl.layer_rule",
+        1,
+    );
     let mut updated = String::with_capacity(source.len() + replacement.len());
     updated.push_str(&source[..start]);
     updated.push_str(&replacement);

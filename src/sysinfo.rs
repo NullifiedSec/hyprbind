@@ -20,7 +20,11 @@ pub fn collect_report() -> String {
     section(&mut out, "Block devices", &block_block());
     section(&mut out, "Audio", &audio_block());
     section(&mut out, "Session / Hyprland", &session_block());
-    section(&mut out, "Portals / PipeWire versions", &stack_versions_block());
+    section(
+        &mut out,
+        "Portals / PipeWire versions",
+        &stack_versions_block(),
+    );
     section(&mut out, "Environment (selected)", &env_block());
 
     out.push_str("\n(Serial numbers and product UUIDs omitted.)\n");
@@ -173,9 +177,7 @@ fn gpu_block() -> String {
     if let Some(pci) = run_ok("lspci", &[]) {
         for line in pci.lines() {
             let lower = line.to_ascii_lowercase();
-            if lower.contains("vga")
-                || lower.contains("3d")
-                || lower.contains("display controller")
+            if lower.contains("vga") || lower.contains("3d") || lower.contains("display controller")
             {
                 lines.push(line.trim().to_string());
             }
@@ -331,10 +333,7 @@ fn stack_versions_block() -> String {
         lines.push(format!("linux-cachyos: {v}"));
     }
     // GTK / app
-    lines.push(format!(
-        "hyprbinds: {}",
-        env!("CARGO_PKG_VERSION")
-    ));
+    lines.push(format!("hyprbinds: {}", env!("CARGO_PKG_VERSION")));
     lines.join("\n")
 }
 
@@ -440,9 +439,5 @@ fn run_ok(bin: &str, args: &[&str]) -> Option<String> {
         return None;
     }
     let s = String::from_utf8_lossy(&output.stdout).to_string();
-    if s.trim().is_empty() {
-        None
-    } else {
-        Some(s)
-    }
+    if s.trim().is_empty() { None } else { Some(s) }
 }

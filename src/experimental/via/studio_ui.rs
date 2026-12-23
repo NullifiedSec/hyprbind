@@ -1,10 +1,8 @@
 //! RGB Studio notebook tab — paint, patterns, frame timeline, playback, presets.
 
 use crate::dialog;
+use crate::experimental::via::studio::{self, AnimFrame, Animation, DEFAULT_DELAY_MS, Rgb};
 use crate::experimental::via::{self, LightingSnapshot, PaintBackend, ViaDefinition};
-use crate::experimental::via::studio::{
-    self, AnimFrame, Animation, Rgb, DEFAULT_DELAY_MS,
-};
 use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::{
@@ -121,9 +119,18 @@ pub fn build_studio_tab(get_vid_pid: VidPidFn, status: StatusFn) -> StudioTab {
     let delay_spin = SpinButton::with_range(16.0, 10_000.0, 10.0);
     delay_spin.set_value(DEFAULT_DELAY_MS as f64);
     delay_spin.set_tooltip_text(Some("Delay after this frame (ms)"));
-    let prev_btn = Button::builder().label("◀").tooltip_text("Previous frame").build();
-    let next_btn = Button::builder().label("▶").tooltip_text("Next frame").build();
-    let add_btn = Button::builder().label("Add").tooltip_text("Append empty frame").build();
+    let prev_btn = Button::builder()
+        .label("◀")
+        .tooltip_text("Previous frame")
+        .build();
+    let next_btn = Button::builder()
+        .label("▶")
+        .tooltip_text("Next frame")
+        .build();
+    let add_btn = Button::builder()
+        .label("Add")
+        .tooltip_text("Append empty frame")
+        .build();
     let dup_btn = Button::builder()
         .label("Duplicate")
         .tooltip_text("Duplicate current frame")
@@ -146,10 +153,7 @@ pub fn build_studio_tab(get_vid_pid: VidPidFn, status: StatusFn) -> StudioTab {
         .css_classes(["suggested-action"])
         .build();
     let stop_btn = Button::builder().label("Stop").sensitive(false).build();
-    let loop_check = CheckButton::builder()
-        .label("Loop")
-        .active(true)
-        .build();
+    let loop_check = CheckButton::builder().label("Loop").active(true).build();
     let transport_row = GtkBox::new(Orientation::Horizontal, 8);
     transport_row.append(&play_btn);
     transport_row.append(&stop_btn);
@@ -371,13 +375,9 @@ pub fn build_studio_tab(get_vid_pid: VidPidFn, status: StatusFn) -> StudioTab {
                         if live_switch.is_active() {
                             if let Some((vid, pid)) = get_vid_pid() {
                                 let backend = state.borrow().backend;
-                                if let Some(index) = via::led_index_for_key(
-                                    vid,
-                                    pid,
-                                    row,
-                                    col,
-                                    Some(&layout_order),
-                                ) {
+                                if let Some(index) =
+                                    via::led_index_for_key(vid, pid, row, col, Some(&layout_order))
+                                {
                                     let brightness = state
                                         .borrow()
                                         .lighting
@@ -388,9 +388,9 @@ pub fn build_studio_tab(get_vid_pid: VidPidFn, status: StatusFn) -> StudioTab {
                                     match via::set_led_rgb(
                                         vid, pid, backend, index, rgb.r, rgb.g, rgb.b,
                                     ) {
-                                        Ok(()) => status(format!(
-                                            "Painted LED {index} ← ({row},{col})"
-                                        )),
+                                        Ok(()) => {
+                                            status(format!("Painted LED {index} ← ({row},{col})"))
+                                        }
                                         Err(e) => status(format!("Paint failed: {e}")),
                                     }
                                 }
@@ -467,10 +467,7 @@ pub fn build_studio_tab(get_vid_pid: VidPidFn, status: StatusFn) -> StudioTab {
                             st.backend,
                             frame,
                             st.layout_order.clone(),
-                            st.lighting
-                                .as_ref()
-                                .map(|l| l.brightness)
-                                .unwrap_or(255),
+                            st.lighting.as_ref().map(|l| l.brightness).unwrap_or(255),
                         )
                     };
                     if backend.is_available() {
@@ -788,10 +785,7 @@ pub fn build_studio_tab(get_vid_pid: VidPidFn, status: StatusFn) -> StudioTab {
                 let st = state.borrow();
                 (
                     st.backend,
-                    st.lighting
-                        .as_ref()
-                        .map(|l| l.brightness)
-                        .unwrap_or(255),
+                    st.lighting.as_ref().map(|l| l.brightness).unwrap_or(255),
                 )
             };
             if !backend.is_available() {

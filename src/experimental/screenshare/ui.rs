@@ -30,11 +30,11 @@ pub fn build_screenshare_page(status: Rc<dyn Fn(String)>) -> ScreensharePage {
         .build();
     let apply_portal_btn = Button::builder()
         .label("Apply portal preference")
-        .tooltip_text("Write ~/.config/xdg-desktop-portal/hyprland-portals.conf and restart portals")
+        .tooltip_text(
+            "Write ~/.config/xdg-desktop-portal/hyprland-portals.conf and restart portals",
+        )
         .build();
-    let restart_btn = Button::builder()
-        .label("Restart portals")
-        .build();
+    let restart_btn = Button::builder().label("Restart portals").build();
     let copy_btn = Button::builder()
         .label("Copy report")
         .sensitive(false)
@@ -96,7 +96,9 @@ pub fn build_screenshare_page(status: Rc<dyn Fn(String)>) -> ScreensharePage {
         Rc::new(move || {
             let results: Vec<CheckResult> = health::run_all()
                 .into_iter()
-                .filter(|c| c.category == "Screenshare" || c.category == "Session" || c.category == "Audio")
+                .filter(|c| {
+                    c.category == "Screenshare" || c.category == "Session" || c.category == "Audio"
+                })
                 .collect();
             let (ok, warn, fail) = health::summarize(&results);
             summary.set_text(&format!(
@@ -177,10 +179,7 @@ pub fn apply_portal_preference() -> Result<String, String> {
     let path = dir.join("hyprland-portals.conf");
     std::fs::write(&path, "[preferred]\ndefault=hyprland;gtk\n").map_err(|e| e.to_string())?;
     let _ = restart_portals();
-    Ok(format!(
-        "Wrote {} and restarted portals.",
-        path.display()
-    ))
+    Ok(format!("Wrote {} and restarted portals.", path.display()))
 }
 
 pub fn restart_portals() -> Result<String, String> {
@@ -273,9 +272,15 @@ fn check_row(check: &CheckResult, status: Rc<dyn Fn(String)>) -> ListBoxRow {
 
 fn format_doctor_report(results: &[CheckResult]) -> String {
     let (ok, warn, fail) = health::summarize(results);
-    let mut out = format!("Hyprbinds screenshare doctor\n{ok} ok · {warn} warnings · {fail} failures\n\n");
+    let mut out =
+        format!("Hyprbinds screenshare doctor\n{ok} ok · {warn} warnings · {fail} failures\n\n");
     for r in results {
-        out.push_str(&format!("[{}] {} — {}\n", r.severity.label(), r.title, r.detail));
+        out.push_str(&format!(
+            "[{}] {} — {}\n",
+            r.severity.label(),
+            r.title,
+            r.detail
+        ));
         if let Some(h) = &r.fix_hint {
             out.push_str(&format!("  hint: {h}\n"));
         }

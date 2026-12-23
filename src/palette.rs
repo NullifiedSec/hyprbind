@@ -30,10 +30,7 @@ impl PaletteHost {
     }
 }
 
-pub fn attach_palette(
-    parent: &impl IsA<Window>,
-    on_run: Rc<dyn Fn(String)>,
-) -> PaletteHost {
+pub fn attach_palette(parent: &impl IsA<Window>, on_run: Rc<dyn Fn(String)>) -> PaletteHost {
     let actions: Rc<RefCell<Vec<PaletteAction>>> = Rc::new(RefCell::new(Vec::new()));
 
     let palette = Window::builder()
@@ -57,10 +54,7 @@ pub fn attach_palette(
         .selection_mode(gtk4::SelectionMode::Single)
         .css_classes(["boxed-list", "hyprbinds-palette-list"])
         .build();
-    let scroll = ScrolledWindow::builder()
-        .vexpand(true)
-        .child(&list)
-        .build();
+    let scroll = ScrolledWindow::builder().vexpand(true).child(&list).build();
 
     let hint = Label::builder()
         .label("↑↓ navigate · Enter run · Esc close · Ctrl+P")

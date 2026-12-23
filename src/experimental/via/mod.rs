@@ -22,9 +22,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 use via_protocol::device::{
-    check_hid_permissions, discover_keyboards, HidAccessStatus, KeyboardDevice, KeyboardInfo,
+    HidAccessStatus, KeyboardDevice, KeyboardInfo, check_hid_permissions, discover_keyboards,
 };
-use via_protocol::layout::{parse_vial_definition, KeyboardLayout};
+use via_protocol::layout::{KeyboardLayout, parse_vial_definition};
 use via_protocol::{
     ComboEntry as ProtoComboEntry, DynamicEntryCounts, KeyOverrideEntry as ProtoKeyOverrideEntry,
     Keycode, LightingProtocol, LightingValues, TapDanceEntry as ProtoTapDanceEntry, ViaCommand,
@@ -396,9 +396,17 @@ pub const R75_MATRIX_TO_LED: [[Option<u8>; 15]; 6] = [
 #[derive(Deserialize)]
 struct DefinitionMeta {
     name: Option<String>,
-    #[serde(default, rename = "vendorId", deserialize_with = "deserialize_optional_hex_id")]
+    #[serde(
+        default,
+        rename = "vendorId",
+        deserialize_with = "deserialize_optional_hex_id"
+    )]
     vendor_id: Option<u16>,
-    #[serde(default, rename = "productId", deserialize_with = "deserialize_optional_hex_id")]
+    #[serde(
+        default,
+        rename = "productId",
+        deserialize_with = "deserialize_optional_hex_id"
+    )]
     product_id: Option<u16>,
     matrix: MatrixMeta,
     #[serde(default, rename = "customKeycodes")]
@@ -551,9 +559,7 @@ fn parse_definition_json_with_ids(
         .map(|(i, c)| CustomKeycode {
             name: c.name.unwrap_or_else(|| format!("CUSTOM_{i}")),
             title: c.title.unwrap_or_default(),
-            short_name: c
-                .short_name
-                .unwrap_or_else(|| format!("C{i}")),
+            short_name: c.short_name.unwrap_or_else(|| format!("C{i}")),
         })
         .collect();
 
@@ -640,7 +646,9 @@ fn parse_lighting_menu(menus: &Value) -> LightingMenuInfo {
             for item in items {
                 match item {
                     Value::String(s) => match s.as_str() {
-                        "qmk_rgb_matrix" | "qmk_rgblight" | "qmk_backlight"
+                        "qmk_rgb_matrix"
+                        | "qmk_rgblight"
+                        | "qmk_backlight"
                         | "qmk_backlight_rgblight" => {
                             info.declared = true;
                             info.has_brightness = true;
@@ -964,9 +972,7 @@ pub fn set_led_hsv(
             let (r, g, b) = hsv_to_rgb(h, s, v);
             set_led_openrgb_rgb(vendor_id, product_id, index, r, g, b)
         }
-        PaintBackend::VialRgbDirect => {
-            set_led_vialrgb_hsv(vendor_id, product_id, index, h, s, v)
-        }
+        PaintBackend::VialRgbDirect => set_led_vialrgb_hsv(vendor_id, product_id, index, h, s, v),
     }
 }
 
@@ -1131,15 +1137,7 @@ fn set_led_vialrgb_hsv(
     // CustomSetValue + DirectFastSet: [0x42, start_led u16 LE, num, HSV…]
     let cmd = ViaCommand::with_data(
         ViaCommandId::CustomSetValue,
-        &[
-            VIALRGB_DIRECT_FASTSET,
-            index,
-            0,
-            1,
-            h,
-            s,
-            v,
-        ],
+        &[VIALRGB_DIRECT_FASTSET, index, 0, 1, h, s, v],
     );
     device
         .send_command(&cmd)
@@ -1169,9 +1167,7 @@ where
             if s.trim().is_empty() {
                 Ok(None)
             } else {
-                parse_hex_id(&s)
-                    .map(Some)
-                    .map_err(serde::de::Error::custom)
+                parse_hex_id(&s).map(Some).map_err(serde::de::Error::custom)
             }
         }
         Some(Value::Number(n)) => {
@@ -1417,7 +1413,12 @@ fn open_matching(
     Ok((info, device))
 }
 
-pub fn read_keymap(vendor_id: u16, product_id: u16, rows: u8, cols: u8) -> ViaResult<KeymapSnapshot> {
+pub fn read_keymap(
+    vendor_id: u16,
+    product_id: u16,
+    rows: u8,
+    cols: u8,
+) -> ViaResult<KeymapSnapshot> {
     let api = hidapi::HidApi::new().map_err(|e| ViaError::Hid(e.to_string()))?;
     let (_info, device) = open_matching(&api, vendor_id, product_id)?;
     let proto = ViaProtocol::new(&device);
@@ -1539,8 +1540,7 @@ mod tests {
 
     #[test]
     fn parse_r75_definition() {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("via-definitions/r75-qmk.json");
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("via-definitions/r75-qmk.json");
         let def = load_definition(&path).expect("load r75");
         assert_eq!(def.vendor_id, 0x342d);
         assert_eq!(def.product_id, 0xe484);

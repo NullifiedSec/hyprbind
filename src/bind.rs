@@ -355,7 +355,10 @@ mod tests {
         assert_eq!(binds[3].name, "Run kitty");
         // Names for ags binds should be unique among themselves.
         let ags: Vec<_> = binds.iter().take(3).map(|b| b.name.as_str()).collect();
-        assert_eq!(ags.len(), ags.iter().collect::<std::collections::BTreeSet<_>>().len());
+        assert_eq!(
+            ags.len(),
+            ags.iter().collect::<std::collections::BTreeSet<_>>().len()
+        );
     }
 
     #[test]

@@ -1,7 +1,9 @@
 //! Vial notebook tabs — tap dance, combos, and key overrides.
 
 use crate::dialog;
-use crate::experimental::via::{self, BoardCapabilities, Combo, CustomKeycode, KeyOverride, TapDance};
+use crate::experimental::via::{
+    self, BoardCapabilities, Combo, CustomKeycode, KeyOverride, TapDance,
+};
 use gtk4::prelude::*;
 use gtk4::{
     Align, Box as GtkBox, Button, CheckButton, Entry, Label, ListBox, ListBoxRow, Orientation,
@@ -16,15 +18,8 @@ pub struct VialTabs {
     pub combo_page: ScrolledWindow,
     pub override_page: ScrolledWindow,
     /// Refresh list/editor UI from probed capabilities + EEPROM snapshots.
-    pub sync: Rc<
-        dyn Fn(
-            &BoardCapabilities,
-            &[TapDance],
-            &[Combo],
-            &[KeyOverride],
-            &[CustomKeycode],
-        ),
-    >,
+    pub sync:
+        Rc<dyn Fn(&BoardCapabilities, &[TapDance], &[Combo], &[KeyOverride], &[CustomKeycode])>,
 }
 
 type VidPidFn = Rc<dyn Fn() -> Option<(u16, u16)>>;
@@ -33,8 +28,16 @@ type StatusFn = Rc<dyn Fn(String)>;
 pub fn build_vial_tabs(get_vid_pid: VidPidFn, status: StatusFn) -> VialTabs {
     let suppress = Rc::new(Cell::new(false));
 
-    let td = build_tap_dance_tab(Rc::clone(&get_vid_pid), Rc::clone(&status), Rc::clone(&suppress));
-    let combo = build_combo_tab(Rc::clone(&get_vid_pid), Rc::clone(&status), Rc::clone(&suppress));
+    let td = build_tap_dance_tab(
+        Rc::clone(&get_vid_pid),
+        Rc::clone(&status),
+        Rc::clone(&suppress),
+    );
+    let combo = build_combo_tab(
+        Rc::clone(&get_vid_pid),
+        Rc::clone(&status),
+        Rc::clone(&suppress),
+    );
     let ko = build_override_tab(get_vid_pid, status, Rc::clone(&suppress));
 
     let sync = {
@@ -51,15 +54,10 @@ pub fn build_vial_tabs(get_vid_pid: VidPidFn, status: StatusFn) -> VialTabs {
                 combo_sync(caps, combos, customs);
                 ko_sync(caps, overrides, customs);
             },
-        ) as Rc<
-            dyn Fn(
-                &BoardCapabilities,
-                &[TapDance],
-                &[Combo],
-                &[KeyOverride],
-                &[CustomKeycode],
-            ),
-        >
+        )
+            as Rc<
+                dyn Fn(&BoardCapabilities, &[TapDance], &[Combo], &[KeyOverride], &[CustomKeycode]),
+            >
     };
 
     VialTabs {
@@ -275,9 +273,7 @@ fn build_tap_dance_tab(
                     return;
                 }
                 if caps.tap_dance == 0 {
-                    info.set_text(
-                        "Vial detected, but this firmware reports 0 tap-dance slots.",
-                    );
+                    info.set_text("Vial detected, but this firmware reports 0 tap-dance slots.");
                     selected.set(None);
                     apply.set_sensitive(false);
                     suppress.set(false);
@@ -320,8 +316,7 @@ fn build_tap_dance_tab(
                 fill_editor();
                 suppress.set(false);
             },
-        )
-            as Rc<dyn Fn(&BoardCapabilities, &[TapDance], &[CustomKeycode])>
+        ) as Rc<dyn Fn(&BoardCapabilities, &[TapDance], &[CustomKeycode])>
     };
 
     list.connect_row_selected({
@@ -725,10 +720,7 @@ fn build_override_tab(
     let trigger_mods = hex_entry("mods");
     let neg_mods = hex_entry("neg mask");
     let suppressed = hex_entry("suppress");
-    let enabled = CheckButton::builder()
-        .label("Enabled")
-        .active(true)
-        .build();
+    let enabled = CheckButton::builder().label("Enabled").active(true).build();
     let apply = Button::builder()
         .label("Apply override")
         .css_classes(["suggested-action"])
@@ -829,9 +821,7 @@ fn build_override_tab(
                     return;
                 }
                 if caps.key_override == 0 {
-                    info.set_text(
-                        "Vial detected, but this firmware reports 0 key-override slots.",
-                    );
+                    info.set_text("Vial detected, but this firmware reports 0 key-override slots.");
                     selected.set(None);
                     apply.set_sensitive(false);
                     suppress.set(false);
@@ -878,8 +868,7 @@ fn build_override_tab(
                 fill_editor();
                 suppress.set(false);
             },
-        )
-            as Rc<dyn Fn(&BoardCapabilities, &[KeyOverride], &[CustomKeycode])>
+        ) as Rc<dyn Fn(&BoardCapabilities, &[KeyOverride], &[CustomKeycode])>
     };
 
     list.connect_row_selected({
@@ -992,9 +981,7 @@ fn build_override_tab(
                                 } else {
                                     "off"
                                 };
-                                col.append(&dialog::row_title(&format!(
-                                    "Override #{idx} ({on})"
-                                )));
+                                col.append(&dialog::row_title(&format!("Override #{idx} ({on})")));
                                 col.append(&dialog::row_body(&format!(
                                     "0x{:04X} → 0x{:04X} · layers 0x{:04X} · mods 0x{:02X}",
                                     entry.trigger,

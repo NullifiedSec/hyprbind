@@ -125,5 +125,8 @@ pub fn all_themes() -> Vec<WaybarTheme> {
 
 pub fn apply_theme_to_css(css: &str, theme_id: &str) -> Option<String> {
     let theme = all_themes().into_iter().find(|t| t.id == theme_id)?;
-    Some(crate::experimental::waybar::style::apply_tokens(css, &theme.tokens))
+    Some(crate::experimental::waybar::style::apply_tokens(
+        css,
+        &theme.tokens,
+    ))
 }

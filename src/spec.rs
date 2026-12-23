@@ -2,7 +2,7 @@
 
 use crate::variables;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -30,7 +30,11 @@ pub fn assign_spec_names(items: &mut [SpecItem], fallback_key: &str) {
             item.display_name = named.to_string();
             continue;
         }
-        if let Some(v) = item.fields.get(fallback_key).and_then(|v| value_as_string(v)) {
+        if let Some(v) = item
+            .fields
+            .get(fallback_key)
+            .and_then(|v| value_as_string(v))
+        {
             if !v.is_empty() {
                 item.display_name = v;
                 continue;
@@ -80,7 +84,11 @@ impl SpecItem {
         self.fields.get(key).and_then(value_as_string)
     }
 
-    pub fn get_string_template(&self, key: &str, vars: &[variables::ConfigVariable]) -> Option<String> {
+    pub fn get_string_template(
+        &self,
+        key: &str,
+        vars: &[variables::ConfigVariable],
+    ) -> Option<String> {
         self.get_string(key)
             .map(|s| variables::string_to_template(&s, vars))
     }
@@ -276,10 +284,7 @@ pub fn lua_value_at(v: &Value, indent: usize) -> String {
                 } else {
                     format!("[{}]", lua_string(k))
                 };
-                parts.push(format!(
-                    "{inner}{key} = {},",
-                    lua_value_at(val, indent + 1)
-                ));
+                parts.push(format!("{inner}{key} = {},", lua_value_at(val, indent + 1)));
             }
             format!("{{\n{}\n{outer}}}", parts.join("\n"))
         }
