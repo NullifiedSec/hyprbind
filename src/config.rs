@@ -27,6 +27,10 @@ pub enum ConfigError {
     CollectorFailed { status: i32, stderr: String },
     #[error("failed to parse collector output: {0}")]
     Parse(#[from] serde_json::Error),
+    #[error("failed to read classic config: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("{0}")]
+    Conf(String),
 }
 
 /// Record a `--config` path for the rest of the process.
@@ -34,12 +38,27 @@ pub fn set_config_override(path: PathBuf) {
     let _ = CONFIG_OVERRIDE.set(path);
 }
 
-/// XDG default: `~/.config/hypr/hyprland.lua`.
+/// XDG discovery: prefer `~/.config/hypr/hyprland.lua` when it exists,
+/// otherwise fall back to `~/.config/hypr/hyprland.conf`. If neither exists,
+/// keep the Lua path so existing setups still get a stable default.
 pub fn xdg_config_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|dir| dir.join("hypr").join("hyprland.lua"))
+    discover_xdg_config(dirs::config_dir())
 }
 
-/// Resolve the Hyprland Lua entry file.
+pub fn discover_xdg_config(config_dir: Option<PathBuf>) -> Option<PathBuf> {
+    let dir = config_dir?.join("hypr");
+    let lua = dir.join("hyprland.lua");
+    if lua.is_file() {
+        return Some(lua);
+    }
+    let conf = dir.join("hyprland.conf");
+    if conf.is_file() {
+        return Some(conf);
+    }
+    Some(lua)
+}
+
+/// Resolve the Hyprland entry file (`.lua` or `.conf`).
 ///
 /// Order: CLI `--config`, `HYPRBINDS_CONFIG`, then [`xdg_config_path`].
 pub fn default_config_path() -> Option<PathBuf> {
@@ -83,6 +102,10 @@ pub fn load_binds(config_path: Option<PathBuf>) -> Result<BindCollection, Config
 
     if !path.is_file() {
         return Err(ConfigError::NotFound(path));
+    }
+
+    if crate::conf::is_conf_path(&path) {
+        return crate::conf::collect(&path).map_err(ConfigError::Conf);
     }
 
     let mut script = tempfile("hyprbinds-collect-", ".lua")?;
@@ -248,6 +271,31 @@ pub(crate) mod tests {
             xdg.clone()
         );
         assert_eq!(resolve_config_path(None, None, xdg.clone()), xdg);
+    }
+
+    #[test]
+    fn discover_prefers_lua_then_conf() {
+        let unique = format!(
+            "hyprbind-discover-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let root = std::env::temp_dir().join(&unique);
+        let hypr = root.join("hypr");
+        fs::create_dir_all(&hypr).unwrap();
+        let lua = hypr.join("hyprland.lua");
+        let conf = hypr.join("hyprland.conf");
+
+        fs::write(&conf, "bind = SUPER, Q, killactive,\n").unwrap();
+        assert_eq!(discover_xdg_config(Some(root.clone())), Some(conf.clone()));
+
+        fs::write(&lua, "-- lua\n").unwrap();
+        assert_eq!(discover_xdg_config(Some(root.clone())), Some(lua));
+
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

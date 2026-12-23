@@ -41,7 +41,7 @@ Keyboard definition JSON files live in `~/.config/hyprbinds/via-definitions/` (s
 | Package | Why |
 |---|---|
 | `hyprland` | Compositor + `hyprctl` (load monitors/clients, health) |
-| `lua` | Your Hyprland Lua config stack (user environment) |
+| `lua` | Required when the entry file is `hyprland.lua`; classic `hyprland.conf` does not need it |
 
 Optional but useful while editing:
 
@@ -158,10 +158,10 @@ sudo pacman -S starship
 
 Every write snapshots the previous file to:
 
-- sidecar: `hyprland.lua.hyprbinds.bak`
-- history: `~/.config/hyprbinds/backups/<file>.<timestamp>.lua` (keeps 12)
+- sidecar: `hyprland.lua.hyprbinds.bak` or `hyprland.conf.hyprbinds.bak`
+- history: `~/.config/hyprbinds/backups/<file>.<timestamp>.lua` or `.conf` (keeps 12)
 
-**Restore** (top bar or Ctrl+P → “Restore last good config”) copies the newest snapshot back for the entry file and every related `require()` module that has a backup.
+**Restore** (top bar or Ctrl+P → “Restore last good config”) copies the newest snapshot back for the entry file and every related `require()` module or `source =` include that has a backup.
 
 
 | Package | Why |

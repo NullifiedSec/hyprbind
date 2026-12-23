@@ -138,17 +138,38 @@ fn check_session(out: &mut Vec<CheckResult>) {
 }
 
 fn check_hyprbinds_runtime(out: &mut Vec<CheckResult>) {
+    let resolved = crate::config::default_config_path();
+    let using_conf = resolved
+        .as_ref()
+        .is_some_and(|path| crate::conf::is_conf_path(path));
+
     if !command_exists("lua") {
         out.push(CheckResult {
             category: "Hyprbinds",
             title: "lua binary".into(),
-            detail: "lua was not found on PATH. Hyprbinds executes your Hyprland Lua config through the system lua interpreter.".into(),
-            severity: Severity::Fail,
-            fix_hint: Some(
-                "Install Lua 5.4 (the interpreter Hyprland and Hyprbinds use to read hyprland.lua)."
-                    .into(),
-            ),
-            fix_command: Some("sudo pacman -S lua".into()),
+            detail: if using_conf {
+                "lua was not found on PATH. Classic hyprland.conf configs do not need the Lua interpreter.".into()
+            } else {
+                "lua was not found on PATH. Hyprbinds executes your Hyprland Lua config through the system lua interpreter.".into()
+            },
+            severity: if using_conf {
+                Severity::Info
+            } else {
+                Severity::Fail
+            },
+            fix_hint: if using_conf {
+                Some("Install Lua only if you also edit hyprland.lua configs.".into())
+            } else {
+                Some(
+                    "Install Lua 5.4 (the interpreter Hyprland and Hyprbinds use to read hyprland.lua)."
+                        .into(),
+                )
+            },
+            fix_command: if using_conf {
+                None
+            } else {
+                Some("sudo pacman -S lua".into())
+            },
         });
     } else {
         match run_capture_allow_stderr("lua", &["-v"]) {
@@ -169,21 +190,25 @@ fn check_hyprbinds_runtime(out: &mut Vec<CheckResult>) {
                 category: "Hyprbinds",
                 title: "lua binary".into(),
                 detail: format!("lua is on PATH but `lua -v` failed: {err}"),
-                severity: Severity::Fail,
+                severity: if using_conf {
+                    Severity::Info
+                } else {
+                    Severity::Fail
+                },
                 fix_hint: Some("Reinstall Lua so `lua -v` runs successfully.".into()),
                 fix_command: Some("sudo pacman -S lua".into()),
             }),
         }
     }
 
-    match crate::config::default_config_path() {
+    match resolved {
         None => out.push(CheckResult {
             category: "Hyprbinds",
             title: "Hyprland config path".into(),
-            detail: "Could not resolve a Hyprland config path from --config, HYPRBINDS_CONFIG, or ~/.config/hypr/hyprland.lua.".into(),
+            detail: "Could not resolve a Hyprland config path from --config, HYPRBINDS_CONFIG, ~/.config/hypr/hyprland.lua, or ~/.config/hypr/hyprland.conf.".into(),
             severity: Severity::Fail,
             fix_hint: Some(
-                "Pass --config /path/to/hyprland.lua or set HYPRBINDS_CONFIG to the entry file."
+                "Pass --config /path/to/hyprland.lua (or hyprland.conf) or set HYPRBINDS_CONFIG to the entry file."
                     .into(),
             ),
             fix_command: None,
@@ -200,7 +225,7 @@ fn check_config_file(out: &mut Vec<CheckResult>, path: &Path) {
             detail: format!("{} does not exist.", path.display()),
             severity: Severity::Fail,
             fix_hint: Some(
-                "Create the Lua config, or point Hyprbinds at the real entry file with --config or HYPRBINDS_CONFIG."
+                "Create hyprland.lua or hyprland.conf, or point Hyprbinds at the real entry file with --config or HYPRBINDS_CONFIG."
                     .into(),
             ),
             fix_command: Some(format!("ls -l {}", path.display())),
@@ -213,7 +238,10 @@ fn check_config_file(out: &mut Vec<CheckResult>, path: &Path) {
             title: "Hyprland config file".into(),
             detail: format!("{} exists but is not a regular file.", path.display()),
             severity: Severity::Fail,
-            fix_hint: Some("HYPRBINDS_CONFIG / --config must point at the Lua entry file.".into()),
+            fix_hint: Some(
+                "HYPRBINDS_CONFIG / --config must point at the Lua or classic .conf entry file."
+                    .into(),
+            ),
             fix_command: None,
         });
         return;
@@ -242,26 +270,47 @@ fn check_config_file(out: &mut Vec<CheckResult>, path: &Path) {
         }
     }
 
+    if crate::conf::is_conf_path(path) {
+        check_conf_sources(out, path);
+    }
+
     match crate::config::load_binds(Some(path.to_path_buf())) {
         Ok(collection) => {
             if let Some(err) = collection.error {
+                let lua = !crate::conf::is_conf_path(path);
                 out.push(CheckResult {
                     category: "Hyprbinds",
                     title: "Hyprland config validity".into(),
-                    detail: format!("{} loaded with a Lua error: {err}", path.display()),
+                    detail: if lua {
+                        format!("{} loaded with a Lua error: {err}", path.display())
+                    } else {
+                        format!("{} loaded with a classic config error: {err}", path.display())
+                    },
                     severity: Severity::Fail,
-                    fix_hint: Some(
+                    fix_hint: Some(if lua {
                         "Fix the Lua error in the reported file, then rerun Health. Optional missing require() modules are ignored."
-                            .into(),
-                    ),
-                    fix_command: Some(format!("lua -e 'assert(loadfile([[{}]]))'", path.display())),
+                            .into()
+                    } else {
+                        "Fix the reported hyprland.conf syntax or source = target, then rerun Health."
+                            .into()
+                    }),
+                    fix_command: if lua {
+                        Some(format!("lua -e 'assert(loadfile([[{}]]))'", path.display()))
+                    } else {
+                        Some(format!("ls -l {}", path.display()))
+                    },
                 });
             } else {
+                let kind = if crate::conf::is_conf_path(path) {
+                    "config"
+                } else {
+                    "Lua"
+                };
                 out.push(CheckResult {
                     category: "Hyprbinds",
                     title: "Hyprland config validity".into(),
                     detail: format!(
-                        "{} collected {} bind(s) from {} Lua file(s).",
+                        "{} collected {} bind(s) from {} {kind} file(s).",
                         path.display(),
                         collection.binds.len(),
                         collection.files.len()
@@ -277,13 +326,62 @@ fn check_config_file(out: &mut Vec<CheckResult>, path: &Path) {
             title: "Hyprland config validity".into(),
             detail: format!("Could not collect {}: {err}", path.display()),
             severity: Severity::Fail,
-            fix_hint: Some(
+            fix_hint: Some(if crate::conf::is_conf_path(path) {
+                "Confirm the classic config is readable and that every source = target exists."
+                    .into()
+            } else {
                 "Confirm `lua` can execute the file and that required modules are on the config directory package path."
-                    .into(),
-            ),
-            fix_command: Some(format!("lua -e 'assert(loadfile([[{}]]))'", path.display())),
+                    .into()
+            }),
+            fix_command: if crate::conf::is_conf_path(path) {
+                Some(format!("ls -l {}", path.display()))
+            } else {
+                Some(format!("lua -e 'assert(loadfile([[{}]]))'", path.display()))
+            },
         }),
     }
+}
+
+fn check_conf_sources(out: &mut Vec<CheckResult>, path: &Path) {
+    let report: crate::conf::ConfReport = crate::conf::validate(path);
+    if report.diagnostics.is_empty() {
+        out.push(CheckResult {
+            category: "Hyprbinds",
+            title: "Classic config sources".into(),
+            detail: format!(
+                "{} resolved {} classic config file(s), including source = includes.",
+                path.display(),
+                report.files.len().max(1)
+            ),
+            severity: Severity::Ok,
+            fix_hint: None,
+            fix_command: None,
+        });
+        return;
+    }
+    let detail = report
+        .diagnostics
+        .iter()
+        .map(|d: &crate::conf::ConfDiagnostic| {
+            if d.line == 0 {
+                d.message.clone()
+            } else {
+                format!("{}:{}: {}", d.file.display(), d.line, d.message)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    out.push(CheckResult {
+        category: "Hyprbinds",
+        title: "Classic config sources".into(),
+        detail,
+        severity: Severity::Fail,
+        fix_hint: Some(
+            "Create or correct each source = target. Relative paths resolve next to the file that declared them; ~ expands to $HOME."
+                .into(),
+        ),
+        fix_command: Some(format!("ls -l {}", path.display())),
+    });
 }
 
 fn check_hyprland(out: &mut Vec<CheckResult>) {
@@ -1122,5 +1220,47 @@ mod tests {
             .expect("validity");
         assert_eq!(valid.severity, Severity::Fail, "{}", valid.detail);
         assert!(valid.fix_hint.is_some());
+    }
+
+    #[test]
+    fn classic_conf_health_does_not_require_lua_wording() {
+        let fixture = crate::conf::tests::write_multifile_conf_fixture();
+        let mut out = Vec::new();
+        check_config_file(&mut out, &fixture.entry);
+        let readable = out
+            .iter()
+            .find(|c| c.title == "Hyprland config readable")
+            .expect("readable");
+        assert_eq!(readable.severity, Severity::Ok);
+        let sources = out
+            .iter()
+            .find(|c| c.title == "Classic config sources")
+            .expect("sources");
+        assert_eq!(sources.severity, Severity::Ok, "{}", sources.detail);
+        let valid = out
+            .iter()
+            .find(|c| c.title == "Hyprland config validity")
+            .expect("validity");
+        assert_eq!(valid.severity, Severity::Ok, "{}", valid.detail);
+        assert!(valid.detail.contains("bind"));
+    }
+
+    #[test]
+    fn missing_conf_source_is_actionable() {
+        let fixture = crate::conf::tests::write_multifile_conf_fixture();
+        fs::write(
+            &fixture.entry,
+            "source = missing-module.conf\nbind = SUPER, Q, killactive,\n",
+        )
+        .unwrap();
+        let mut out = Vec::new();
+        check_config_file(&mut out, &fixture.entry);
+        let sources = out
+            .iter()
+            .find(|c| c.title == "Classic config sources")
+            .expect("sources");
+        assert_eq!(sources.severity, Severity::Fail, "{}", sources.detail);
+        assert!(sources.detail.contains("missing-module.conf"));
+        assert!(sources.fix_hint.is_some());
     }
 }

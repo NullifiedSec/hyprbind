@@ -10,9 +10,13 @@ are added, removed, or reorganised.
 - QML (`../qml/`) is the primary UI.
 - CXX-Qt 0.10.0 bridges in `qml_*.rs` expose Rust state and mutations to QML.
 - GTK4 modules (`ui.rs`, `*_ui.rs`) remain the `--gtk` compatibility path.
-- `config.rs` resolves the Lua entry file (`--config`, `HYPRBINDS_CONFIG`, then
-  `~/.config/hypr/hyprland.lua`) and runs [`lua/collect_binds.lua`](lua/collect_binds.lua).
-- `backup.rs` snapshots and restores the entry file plus `require()`d modules.
+- `config.rs` resolves the entry file (`--config`, `HYPRBINDS_CONFIG`, then
+  `hyprland.lua` if present, otherwise `hyprland.conf`) and dispatches to the
+  Lua collector or the classic [`conf/`](conf/) parser.
+- `conf/` parses classic `hyprland.conf` syntax, follows `source =` includes,
+  and writes in-place `.conf` edits.
+- `backup.rs` snapshots and restores the entry file plus `require()`d modules
+  or `source =` includes.
 
 ## Conventions
 
@@ -28,7 +32,8 @@ are added, removed, or reorganised.
 |---|---|
 | `main.rs` | CLI entry: `--help`, `--version`, `--config`, `--health`, `--sysinfo`, `--dump`, `--export`, `--import`, `--gtk`, then launches the QML app. |
 | `cli.rs` | Argument parsing and help/version text. |
-| `config.rs` | Resolves the config path and loads `BindCollection` from Hyprland Lua. |
+| `config.rs` | Resolves the config path and loads `BindCollection` from Lua or classic `.conf`. |
+| `conf/` | Classic `hyprland.conf` parser, `source =` resolution, and in-place writer. |
 | `bind.rs` | Bind / env / variable / startup / submap data types. |
 | `clients.rs` | `hyprctl clients` parsing. |
 | `conflicts.rs` | Overlapping keybind detection. |
@@ -37,7 +42,7 @@ are added, removed, or reorganised.
 | `variables.rs` | `{{var}}` template parsing. |
 | `window_rules.rs` | Window rule types. |
 | `backup.rs` | Snapshot rotation and multi-file restore. |
-| `writer/` | Disk writes for managed Hyprland sections. |
+| `writer/` | Disk writes for Lua managed sections, dispatching `.conf` paths to `conf/`. |
 | `bundle.rs` / `bundle_ui.rs` | JSON import/export. |
 | `dialog.rs` | Reusable GTK dialogs. |
 | `debounce.rs` | Edit coalescing. |

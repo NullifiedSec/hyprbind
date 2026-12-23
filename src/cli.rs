@@ -96,7 +96,7 @@ Usage:
   hyprbinds --config <path>
 
 Options:
-  --config <path>     Hyprland Lua entry file (overrides HYPRBINDS_CONFIG)
+  --config <path>     Hyprland entry file (.lua or .conf; overrides HYPRBINDS_CONFIG)
   --gtk               Launch the legacy GTK compatibility UI
   --qml               Launch the QML UI (default)
   --health            Print session and config diagnostics
@@ -108,7 +108,7 @@ Options:
   -V, --version       Print the crate version
 
 Environment:
-  HYPRBINDS_CONFIG    Hyprland Lua entry file when --config is omitted
+  HYPRBINDS_CONFIG    Hyprland entry file when --config is omitted
 ",
         version = env!("CARGO_PKG_VERSION")
     )

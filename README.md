@@ -8,7 +8,7 @@ A native QML / Qt 6 configuration studio for [Hyprland](https://hypr.land/) — 
 
 Hyprland configuration is powerful, but a sufficiently large setup eventually becomes a collection of binds, rules, variables, monitor declarations, animations, and supporting tools spread across configuration files.
 
-Hyprbind puts a graphical workspace in front of that configuration while keeping the config itself as the source of truth. It executes your Lua config through a stubbed Hyprland API, exposes supported settings through a QML interface backed by CXX-Qt, and writes managed changes back with automatic backups.
+Hyprbind puts a graphical workspace in front of that configuration while keeping the config itself as the source of truth. It reads classic `hyprland.conf` files directly and executes Lua configs through a stubbed Hyprland API, exposes supported settings through a QML interface backed by CXX-Qt, and writes managed changes back with automatic backups.
 
 It is not intended to replace Hyprland's configuration language. The goal is to make the parts you change often easier to inspect and edit while leaving the underlying configuration accessible.
 
@@ -26,7 +26,8 @@ It is not intended to replace Hyprland's configuration language. The goal is to 
 - Gestures
 - Configuration health checks and logs
 - JSON import/export
-- Rotating backups before managed writes, including `require()`d Lua modules
+- Classic `hyprland.conf` and Lua `hyprland.lua` configs, including `source =` / `require()` includes
+- Rotating backups before managed writes, including sourced modules
 
 ### Experimental tools
 
@@ -48,7 +49,7 @@ Developer mode can be enabled from the **Health** page. The experimental compani
 - **Rust** owns config discovery, Lua collection, validation, backups, writers, and import/export.
 - **GTK4** remains a legacy/developer fallback via `--gtk`.
 
-Hyprbinds reads `~/.config/hypr/hyprland.lua` by default. Override the entry file with `--config <path>` or the `HYPRBINDS_CONFIG` environment variable. `require()`d modules next to that entry file are collected, edited in place, backed up, and restored together with the entry file.
+Hyprbinds auto-detects the entry file: `--config <path>` and `HYPRBINDS_CONFIG` win first, then `~/.config/hypr/hyprland.lua` if it exists, otherwise `~/.config/hypr/hyprland.conf`. Path extension selects the parser (`.conf` vs `.lua`). Classic configs honor `source =` includes (`~`, relative paths, and simple filename globs). Lua configs still collect `require()`d modules. Included files are edited in place, backed up, and restored together with the entry file.
 
 ## Building from source
 
@@ -94,7 +95,7 @@ Hyprbind exposes a command-line interface for launching either UI, diagnostics, 
 | --- | --- |
 | *(none)* / `--qml` | Launch the QML application |
 | `--gtk` | Launch the legacy GTK compatibility UI |
-| `--config <path>` | Use this Hyprland Lua entry file |
+| `--config <path>` | Use this Hyprland entry file (`.lua` or `.conf`) |
 | `--health` | Print session and config diagnostics |
 | `--sysinfo` | Print a hardware/software information dump |
 | `--dump` / `--json` | Summarize the loaded Hyprland configuration |
@@ -109,12 +110,12 @@ Hyprbind exposes a command-line interface for launching either UI, diagnostics, 
 
 Configuration editors should not turn one bad click into a ruined desktop session. Hyprbind performs managed writes with rotating backups, but development software can still contain bugs.
 
-Each modified Lua file is snapshotted before write:
+Each modified config file is snapshotted before write:
 
 - sidecar: `<file>.hyprbinds.bak`
-- history: `~/.config/hyprbinds/backups/<file>.<timestamp>.lua` (keeps 12)
+- history: `~/.config/hyprbinds/backups/<file>.<timestamp>.lua` or `.conf` (keeps 12)
 
-**Restore** (top bar or Ctrl+P → “Restore last good config”) copies the newest snapshot back for the entry file and every related `require()` module that has a backup.
+**Restore** (top bar or Ctrl+P → “Restore last good config”) copies the newest snapshot back for the entry file and every related `require()` module or `source =` include that has a backup.
 
 For important setups, keep your Hyprland configuration in Git or another independent backup system as well.
 
