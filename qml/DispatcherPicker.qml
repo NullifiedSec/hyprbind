@@ -104,12 +104,12 @@ Item {
             }
             if (matches.length === 0)
                 continue
-            dispatcherModel.append({ kind: "header", category: category, id: "", name: category, description: "" })
+            dispatcherModel.append({ kind: "header", category: category, dispatcherId: "", name: category, description: "" })
             for (let m = 0; m < matches.length; ++m) {
                 dispatcherModel.append({
                     kind: "item",
                     category: category,
-                    id: matches[m].id,
+                    dispatcherId: matches[m].id,
                     name: matches[m].name || matches[m].id,
                     description: matches[m].description || ""
                 })
@@ -208,7 +208,7 @@ Item {
 
                     delegate: Item {
                         required property string kind
-                        required property string id
+                        required property string dispatcherId
                         required property string name
                         required property string description
                         width: dispatcherList.width
@@ -231,7 +231,7 @@ Item {
                             visible: kind === "item"
                             anchors.fill: parent
                             radius: 8
-                            color: root.selectedId === id ? theme.selectedFill : itemHover.hovered ? theme.hoverFill : "transparent"
+                            color: root.selectedId === dispatcherId ? theme.selectedFill : itemHover.hovered ? theme.hoverFill : "transparent"
                             HoverHandler { id: itemHover }
                             Column {
                                 anchors.left: parent.left
@@ -245,7 +245,7 @@ Item {
                             }
                             TapHandler {
                                 onTapped: {
-                                    root.selectedId = id
+                                    root.selectedId = dispatcherId
                                     root.argValues = ({})
                                     root.syncArgEditors()
                                     root.regenerate()
