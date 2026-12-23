@@ -27,11 +27,17 @@ Item {
     }
 
     function localPath(url) {
-        let value = String(url)
-        if (value.indexOf("file://") === 0) {
-            value = decodeURIComponent(value.substring(7))
+        if (url === undefined || url === null)
+            return ""
+        let value = (typeof url === "object" && url.toString) ? url.toString() : String(url)
+        const wrapped = value.match(/^QUrl\((.*)\)$/)
+        if (wrapped)
+            value = wrapped[1]
+        if (value.indexOf("file:") === 0) {
+            value = value.replace(/^file:\/\//, "")
             if (value.indexOf("localhost/") === 0)
                 value = value.substring(9)
+            try { value = decodeURIComponent(value) } catch (error) {}
         }
         return value
     }
@@ -47,11 +53,13 @@ Item {
     }
 
     function doExport() {
+        exportPath.text = root.localPath(exportPath.text)
         const result = parse(bridge.exportBundle(exportPath.text))
         status(result.ok ? result.message : (result.error || "Export failed."))
     }
 
     function requestImport() {
+        importPath.text = root.localPath(importPath.text)
         if (!importPath.text.trim().length) {
             status("Choose a JSON bundle before importing.")
             return
