@@ -12,6 +12,7 @@ Item {
     property string configPath: ""
     readonly property bool compactToolbar: width < 700
     readonly property bool curveMode: kind === "curves"
+    readonly property bool animationMode: kind === "animations"
 
     signal status(string message)
     signal configResolved(string path)
@@ -68,21 +69,43 @@ Item {
     function openEditor(item) {
         editor.entryId = item ? item.entryId : -1
         editorName.text = item ? (item.name || item.displayName) : ""
-        fieldsText.text = JSON.stringify(item ? item.fields : {}, null, 2)
+        const fields = item ? item.fields : {}
+        fieldsText.text = JSON.stringify(fields, null, 2)
+        editor.rawFields = !curveMode
+        if (curveMode)
+            curveEditor.loadFields(fields)
+        if (animationMode) {
+            const speed = fields && fields.speed !== undefined ? Number(fields.speed) : 5
+            durationSlider.setDuration(isNaN(speed) ? 5 : speed)
+        }
         editorError.text = ""
         editor.open()
         if (curveMode) editorName.forceActiveFocus()
         else fieldsText.forceActiveFocus()
     }
 
-    function saveEditor() {
+    function collectFields() {
+        if (curveMode && !editor.rawFields)
+            return curveEditor.toFields()
         let fields
         try {
             fields = JSON.parse(fieldsText.text)
             if (!fields || Array.isArray(fields) || typeof fields !== "object")
                 throw new Error("Fields must be a JSON object")
         } catch (error) {
-            editorError.text = "Fields: " + error
+            throw new Error("Fields: " + error)
+        }
+        if (animationMode)
+            fields.speed = durationSlider.value
+        return fields
+    }
+
+    function saveEditor() {
+        let fields
+        try {
+            fields = collectFields()
+        } catch (error) {
+            editorError.text = String(error)
             return
         }
         const payload = parse(catalog.saveItem(kind, editor.entryId, JSON.stringify({ name: editorName.text, fields: fields })))
@@ -195,10 +218,12 @@ Item {
     Popup {
         id: editor
         property int entryId: -1
-        width: Math.min(700, root.width - 28)
-        height: Math.min(610, root.height - 24)
-        x: Math.round((root.width - width) / 2)
-        y: Math.round((root.height - height) / 2)
+        property bool rawFields: false
+        parent: Overlay.overlay
+        width: Math.min(760, Overlay.overlay ? Overlay.overlay.width - 40 : root.width - 28)
+        height: Math.min(860, Overlay.overlay ? Overlay.overlay.height - 40 : root.height - 24)
+        x: Math.round(((Overlay.overlay ? Overlay.overlay.width : root.width) - width) / 2)
+        y: Math.round(((Overlay.overlay ? Overlay.overlay.height : root.height) - height) / 2)
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape
@@ -206,16 +231,78 @@ Item {
         Overlay.modal: Rectangle { color: theme.alpha(theme.background, root.darkMode ? 0.48 : 0.24) }
         background: Rectangle { radius: 18; color: theme.alpha(theme.familyShell, 0.96); border.width: 1; border.color: theme.shellRim }
 
-        Column {
-            anchors.fill: parent
+        Flickable {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: specFooter.top
             anchors.margins: root.width < 620 ? 16 : 22
-            spacing: 10
-            Text { text: (editor.entryId >= 0 ? "Edit " : "Add ") + root.labelForKind(); color: theme.textPrimary; font.family: "Inter"; font.pixelSize: 20; font.weight: Font.DemiBold }
-            Text { width: parent.width; text: "Edit the collected call fields as typed JSON. Strings, numbers, booleans, arrays, and nested objects are preserved by the existing writer."; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
-            GlassField { id: editorName; visible: root.curveMode; width: parent.width; darkMode: root.darkMode; placeholderText: "Curve name" }
-            Text { text: "FIELDS"; color: theme.alpha(theme.textSecondary, 0.70); font.family: "Inter"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1 }
-            GlassTextArea { id: fieldsText; width: parent.width; height: Math.max(180, editor.height - (root.curveMode ? 220 : 175)); darkMode: root.darkMode; placeholderText: "{\n  \"name\": \"value\"\n}" }
-            Text { id: editorError; width: parent.width; visible: text.length > 0; color: theme.danger; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+            anchors.bottomMargin: 8
+            contentWidth: width
+            contentHeight: editorColumn.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            Column {
+                id: editorColumn
+                width: parent.width
+                spacing: 10
+                Text { text: (editor.entryId >= 0 ? "Edit " : "Add ") + root.labelForKind(); color: theme.textPrimary; font.family: "Inter"; font.pixelSize: 20; font.weight: Font.DemiBold }
+                Text {
+                    width: parent.width
+                    text: root.curveMode
+                        ? "Edit the curve visually. Raw JSON stays available for extra fields."
+                        : root.animationMode
+                            ? "Set duration in deciseconds, then keep any extra animation fields in JSON."
+                            : "Edit the collected call fields as typed JSON. Strings, numbers, booleans, arrays, and nested objects are preserved by the existing writer."
+                    color: theme.textSecondary
+                    font.family: "Inter"
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
+                }
+                GlassField { id: editorName; visible: root.curveMode; width: parent.width; darkMode: root.darkMode; placeholderText: "Curve name" }
+                CurveEditor {
+                    id: curveEditor
+                    visible: root.curveMode && !editor.rawFields
+                    width: parent.width
+                    darkMode: root.darkMode
+                }
+                AnimationDurationSlider {
+                    id: durationSlider
+                    visible: root.animationMode
+                    width: parent.width
+                    darkMode: root.darkMode
+                }
+                Row {
+                    visible: root.curveMode
+                    spacing: 8
+                    GlassButton {
+                        text: editor.rawFields ? "Visual editor" : "Raw JSON"
+                        darkMode: root.darkMode
+                        implicitHeight: 30
+                        onClicked: {
+                            if (!editor.rawFields && root.curveMode)
+                                fieldsText.text = JSON.stringify(curveEditor.toFields(), null, 2)
+                            editor.rawFields = !editor.rawFields
+                            if (!editor.rawFields && root.curveMode) {
+                                try { curveEditor.loadFields(JSON.parse(fieldsText.text)) } catch (error) {}
+                            }
+                        }
+                    }
+                }
+                Text { visible: editor.rawFields || !root.curveMode; text: "FIELDS"; color: theme.alpha(theme.textSecondary, 0.70); font.family: "Inter"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1 }
+                GlassTextArea { id: fieldsText; visible: editor.rawFields || !root.curveMode; width: parent.width; height: 180; darkMode: root.darkMode; placeholderText: "{\n  \"name\": \"value\"\n}" }
+                Text { id: editorError; width: parent.width; visible: text.length > 0; color: theme.danger; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+            }
+        }
+
+        Item {
+            id: specFooter
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: root.width < 620 ? 16 : 22
+            height: 42
             Row {
                 anchors.right: parent.right
                 spacing: 8

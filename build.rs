@@ -36,6 +36,9 @@ fn main() {
                 "qml/SettingField.qml",
                 "qml/SettingToggle.qml",
                 "qml/SettingSlider.qml",
+                "qml/DispatcherPicker.qml",
+                "qml/CurveEditor.qml",
+                "qml/AnimationDurationSlider.qml",
             ])
             .depend("QtQuick")
             .depend("QtQuick.Controls")

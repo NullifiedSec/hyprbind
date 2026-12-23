@@ -33,7 +33,7 @@ mod submaps;
 mod variables;
 
 pub use apply::apply_collection;
-pub use binds::{add_bind, delete_bind, save_bind};
+pub use binds::{add_bind, add_bind_with_flags, delete_bind, save_bind, save_bind_with_flags};
 pub use env::{add_env, delete_env, save_env};
 pub use error::{WriteError, WriteMode, WriteResult};
 pub use rules::{
@@ -48,5 +48,5 @@ pub use spec_calls::{
     save_workspace_rule, scale_animation_speeds,
 };
 pub use startup::{add_startup, delete_startup, save_startup};
-pub use submaps::{add_submap, delete_submap};
+pub use submaps::{add_submap, delete_submap, edit_submap_reset, rename_submap};
 pub use variables::{add_variable, delete_variable, save_variable};

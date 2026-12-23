@@ -43,6 +43,14 @@ Item {
         else
             status("Binds loaded from config.")
         if (selectedId >= 0 && !selectedItem()) selectedId = -1
+        if (submapFilter === "")
+            submapBox.currentIndex = 0
+        else if (submapFilter === "__global__")
+            submapBox.currentIndex = 1
+        else {
+            const idx = submaps.indexOf(submapFilter)
+            submapBox.currentIndex = idx >= 0 ? idx + 2 : 0
+        }
         rebuildModel()
     }
 
@@ -68,13 +76,92 @@ Item {
         return null
     }
 
+    function applySubmapFilter(name) {
+        submapFilter = name || ""
+        if (name === "")
+            submapBox.currentIndex = 0
+        else if (name === "__global__")
+            submapBox.currentIndex = 1
+        else {
+            const idx = submaps.indexOf(name)
+            submapBox.currentIndex = idx >= 0 ? idx + 2 : 0
+        }
+        rebuildModel()
+    }
+
+    function flagEnabled(flag) {
+        return editor.flags.indexOf(flag) >= 0
+    }
+
+    function toggleFlag(flag) {
+        const next = editor.flags.slice()
+        const idx = next.indexOf(flag)
+        if (idx >= 0) next.splice(idx, 1)
+        else next.push(flag)
+        editor.flags = next
+    }
+
+    function flagsFromItem(item) {
+        const raw = (item && item.flags) ? item.flags : []
+        const mapped = []
+        for (let i = 0; i < raw.length; ++i) {
+            const flag = String(raw[i])
+            if (flag === "repeating") mapped.push("repeat")
+            else if (flag === "non_consuming") mapped.push("non-consuming")
+            else mapped.push(flag)
+        }
+        return mapped
+    }
+
+    function hyprKeyName(event) {
+        const key = event.key
+        if (key === Qt.Key_Return || key === Qt.Key_Enter) return "Return"
+        if (key === Qt.Key_Space) return "SPACE"
+        if (key === Qt.Key_Tab) return "Tab"
+        if (key === Qt.Key_Backspace) return "BackSpace"
+        if (key === Qt.Key_Delete) return "DELETE"
+        if (key === Qt.Key_Escape) return "Escape"
+        if (key === Qt.Key_Left) return "left"
+        if (key === Qt.Key_Right) return "right"
+        if (key === Qt.Key_Up) return "up"
+        if (key === Qt.Key_Down) return "down"
+        if (event.text && event.text.length === 1 && event.text !== " ")
+            return event.text.toUpperCase()
+        const named = event.text && event.text.length ? event.text : ""
+        return named.length ? named : ""
+    }
+
+    function captureCombo(event) {
+        if (event.key === Qt.Key_Escape) {
+            editor.capturing = false
+            event.accepted = true
+            return
+        }
+        if (event.key === Qt.Key_Shift || event.key === Qt.Key_Control || event.key === Qt.Key_Alt || event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R)
+            return
+        const parts = []
+        if (event.modifiers & Qt.MetaModifier) parts.push("SUPER")
+        if (event.modifiers & Qt.ControlModifier) parts.push("CTRL")
+        if (event.modifiers & Qt.AltModifier) parts.push("ALT")
+        if (event.modifiers & Qt.ShiftModifier) parts.push("SHIFT")
+        const keyName = hyprKeyName(event)
+        if (!keyName)
+            return
+        parts.push(keyName)
+        editorKeys.text = parts.join(" + ")
+        editor.capturing = false
+        event.accepted = true
+    }
+
     function openAdd() {
         editor.editing = false
         editor.entryId = -1
+        editor.capturing = false
+        editor.flags = []
         editorName.text = ""
         editorKeys.text = ""
-        editorAction.text = ""
-        editorSubmap.text = ""
+        dispatcherPicker.applyAction("")
+        editorSubmap.currentIndex = 0
         editorMeta.text = "New binds are written to Hyprbind’s managed section."
         editorError.text = ""
         editor.open()
@@ -86,10 +173,13 @@ Item {
         if (!item) return
         editor.editing = true
         editor.entryId = item.entryId
+        editor.capturing = false
+        editor.flags = flagsFromItem(item)
         editorName.text = item.name || item.displayName
         editorKeys.text = item.keys || ""
-        editorAction.text = item.action || ""
-        editorSubmap.text = item.submap || ""
+        dispatcherPicker.applyAction(item.action || "")
+        const submapName = item.submap || ""
+        editorSubmap.currentIndex = submapName.length ? Math.max(0, root.submaps.indexOf(submapName) + 1) : 0
         editorMeta.text = (item.sharedSource ? "Shared source · edits materialize safely.  " : "") + (item.sourceLabel || "managed config") + (item.flagsLabel ? "  ·  flags: " + item.flagsLabel : "")
         editorError.text = ""
         editor.open()
@@ -97,11 +187,13 @@ Item {
     }
 
     function saveEditor() {
+        const submapName = editorSubmap.currentIndex <= 0 ? "" : editorSubmap.currentText
         const payload = parse(catalog.saveItem("binds", editor.entryId, JSON.stringify({
             name: editorName.text,
             keys: editorKeys.text,
-            action: editorAction.text,
-            submap: editor.editing ? editor.originalSubmap : editorSubmap.text
+            action: dispatcherPicker.action,
+            submap: submapName,
+            flags: editor.flags
         })))
         if (!payload.ok) {
             editorError.text = payload.error || "Save failed."
@@ -419,38 +511,123 @@ Item {
         id: editor
         property bool editing: false
         property int entryId: -1
-        property string originalSubmap: editorSubmap.text
+        property bool capturing: false
+        property var flags: []
+        readonly property var flagChoices: ["locked", "repeat", "release", "mouse", "non-consuming", "transparent"]
 
-        width: Math.min(650, root.width - 28)
-        height: Math.min(560, root.height - 24)
-        x: Math.round((root.width - width) / 2)
-        y: Math.round((root.height - height) / 2)
+        parent: Overlay.overlay
+        width: Math.min(760, Overlay.overlay ? Overlay.overlay.width - 40 : root.width - 28)
+        height: Math.min(860, Overlay.overlay ? Overlay.overlay.height - 40 : root.height - 24)
+        x: Math.round(((Overlay.overlay ? Overlay.overlay.width : root.width) - width) / 2)
+        y: Math.round(((Overlay.overlay ? Overlay.overlay.height : root.height) - height) / 2)
         modal: true
         focus: true
-        closePolicy: Popup.CloseOnEscape
+        closePolicy: editor.capturing ? Popup.NoAutoClose : Popup.CloseOnEscape
         padding: 0
-        onOpened: originalSubmap = editorSubmap.text
 
         Overlay.modal: Rectangle { color: theme.alpha(theme.background, root.darkMode ? 0.48 : 0.24) }
         background: Rectangle { radius: 18; color: theme.alpha(theme.familyShell, 0.96); border.width: 1; border.color: theme.shellRim }
 
-        Column {
-            anchors.fill: parent
-            anchors.margins: root.width < 600 ? 16 : 22
-            spacing: 11
+        Keys.onPressed: event => {
+            if (editor.capturing)
+                root.captureCombo(event)
+        }
 
-            Text { text: editor.editing ? "Edit bind" : "Add bind"; color: theme.textPrimary; font.family: "Inter"; font.pixelSize: 20; font.weight: Font.DemiBold }
-            Text { id: editorMeta; width: parent.width; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
-            GlassField { id: editorName; width: parent.width; darkMode: root.darkMode; placeholderText: "Name" }
-            GlassField { id: editorKeys; width: parent.width; darkMode: root.darkMode; placeholderText: "Keys — e.g. SUPER + RETURN" }
-            GlassField { id: editorSubmap; width: parent.width; darkMode: root.darkMode; enabled: !editor.editing; placeholderText: editor.editing ? "Submap cannot be moved from this editor" : "Submap (optional)" }
-            GlassTextArea { id: editorAction; width: parent.width; height: Math.max(110, editor.height - 325); darkMode: root.darkMode; placeholderText: "Action — hl.dsp.* call or command" }
-            Text { id: editorError; width: parent.width; visible: text.length > 0; color: theme.danger; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+        Flickable {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: editorFooter.top
+            anchors.margins: root.width < 600 ? 16 : 22
+            anchors.bottomMargin: 8
+            contentWidth: width
+            contentHeight: editorColumn.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            Column {
+                id: editorColumn
+                width: parent.width
+                spacing: 11
+
+                Text { text: editor.editing ? "Edit bind" : "Add bind"; color: theme.textPrimary; font.family: "Inter"; font.pixelSize: 20; font.weight: Font.DemiBold }
+                Text { id: editorMeta; width: parent.width; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                GlassField { id: editorName; width: parent.width; darkMode: root.darkMode; placeholderText: "Name" }
+
+                Row {
+                    width: parent.width
+                    spacing: 8
+                    GlassField {
+                        id: editorKeys
+                        width: parent.width - captureButton.width - 8
+                        darkMode: root.darkMode
+                        placeholderText: editor.capturing ? "Press combo…  Esc cancels" : "Keys — e.g. SUPER + RETURN"
+                    }
+                    GlassButton {
+                        id: captureButton
+                        text: editor.capturing ? "Press combo…" : "Capture"
+                        darkMode: root.darkMode
+                        accent: editor.capturing
+                        implicitHeight: 43
+                        onClicked: {
+                            editor.capturing = !editor.capturing
+                            if (editor.capturing)
+                                editor.forceActiveFocus()
+                        }
+                    }
+                }
+
+                Text { text: "SUBMAP"; color: theme.alpha(theme.textSecondary, 0.70); font.family: "Inter"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1 }
+                ComboBox {
+                    id: editorSubmap
+                    width: parent.width
+                    height: 40
+                    model: ["Global"].concat(root.submaps)
+                    font.family: "Inter"
+                    font.pixelSize: 12
+                    background: Rectangle { radius: 11; color: theme.controlFill; border.width: 1; border.color: theme.controlRim }
+                    contentItem: Text { leftPadding: 12; text: parent.displayText; color: theme.textPrimary; font: parent.font; verticalAlignment: Text.AlignVCenter }
+                }
+
+                Text { text: "FLAGS"; color: theme.alpha(theme.textSecondary, 0.70); font.family: "Inter"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 1 }
+                Flow {
+                    width: parent.width
+                    spacing: 6
+                    Repeater {
+                        model: editor.flagChoices
+                        delegate: GlassButton {
+                            required property string modelData
+                            text: modelData
+                            darkMode: root.darkMode
+                            accent: root.flagEnabled(modelData)
+                            implicitHeight: 30
+                            onClicked: root.toggleFlag(modelData)
+                        }
+                    }
+                }
+
+                DispatcherPicker {
+                    id: dispatcherPicker
+                    width: parent.width
+                    darkMode: root.darkMode
+                }
+
+                Text { id: editorError; width: parent.width; visible: text.length > 0; color: theme.danger; font.family: "Inter"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+            }
+        }
+
+        Item {
+            id: editorFooter
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: root.width < 600 ? 16 : 22
+            height: 42
             Row {
                 anchors.right: parent.right
                 spacing: 8
                 GlassButton { text: "Cancel"; darkMode: root.darkMode; onClicked: editor.close() }
-                GlassButton { text: editor.editing ? "Save" : "Add"; darkMode: root.darkMode; accent: true; enabled: editorName.text.trim().length > 0 && editorKeys.text.trim().length > 0 && editorAction.text.trim().length > 0; onClicked: root.saveEditor() }
+                GlassButton { text: editor.editing ? "Save" : "Add"; darkMode: root.darkMode; accent: true; enabled: editorName.text.trim().length > 0 && editorKeys.text.trim().length > 0 && dispatcherPicker.action.trim().length > 0; onClicked: root.saveEditor() }
             }
         }
     }
