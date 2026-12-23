@@ -36,8 +36,28 @@ pub fn save_bind(
             "name, keys, and action cannot be empty".into(),
         ));
     }
+    save_bind_with_flags(bind, name, keys, action, _shared_source, None)
+}
+
+pub fn save_bind_with_flags(
+    bind: &Keybind,
+    name: &str,
+    keys: &str,
+    action: &str,
+    _shared_source: bool,
+    flags: Option<&[String]>,
+) -> Result<WriteResult, WriteError> {
+    let name = name.trim();
+    let keys = keys.trim();
+    let action = action.trim();
+    if name.is_empty() || keys.is_empty() || action.is_empty() {
+        return Err(WriteError::Invalid(
+            "name, keys, and action cannot be empty".into(),
+        ));
+    }
     let path = source_path(&bind.source_file, bind.source_line)?;
-    let keyword = keyword_for_flags(&bind.flags, !name.is_empty());
+    let flags = flags.unwrap_or(&bind.flags);
+    let keyword = keyword_for_flags(flags, !name.is_empty());
     let line = format_bind_line(&keyword, keys, action, name);
     replace_line(&path, bind.source_line, &line)?;
     Ok(ok_result(path.display().to_string(), WriteMode::InPlace))
@@ -64,8 +84,28 @@ pub fn add_bind(
             "name, keys, and action cannot be empty".into(),
         ));
     }
+    add_bind_with_flags(config_path, name, keys, action, submap, &[])
+}
+
+pub fn add_bind_with_flags(
+    config_path: &Path,
+    name: &str,
+    keys: &str,
+    action: &str,
+    submap: &str,
+    flags: &[String],
+) -> Result<WriteResult, WriteError> {
+    let name = name.trim();
+    let keys = keys.trim();
+    let action = action.trim();
+    if name.is_empty() || keys.is_empty() || action.is_empty() {
+        return Err(WriteError::Invalid(
+            "name, keys, and action cannot be empty".into(),
+        ));
+    }
     ensure_file(config_path)?;
-    let line = format_bind_line("bindd", keys, action, name);
+    let keyword = keyword_for_flags(flags, !name.is_empty());
+    let line = format_bind_line(&keyword, keys, action, name);
     if submap.trim().is_empty() {
         append_line(config_path, &line)?;
     } else {
@@ -492,6 +532,67 @@ pub fn delete_submap(submap: &Submap) -> Result<WriteResult, WriteError> {
     let path = source_path(&submap.source_file, submap.source_line.max(1))?;
     delete_line(&path, submap.source_line)?;
     Ok(ok_result(path.display().to_string(), WriteMode::InPlace))
+}
+
+pub fn rename_submap(submap: &Submap, new_name: &str) -> Result<WriteResult, WriteError> {
+    let old_name = submap.name.trim();
+    let new_name = new_name.trim();
+    if old_name.is_empty() {
+        return Err(WriteError::Invalid("submap name empty".into()));
+    }
+    if new_name.is_empty() || new_name == "reset" || new_name == "global" {
+        return Err(WriteError::Invalid("invalid submap name".into()));
+    }
+    if old_name == new_name {
+        return Err(WriteError::Invalid("submap name is unchanged".into()));
+    }
+    let path = source_path(&submap.source_file, submap.source_line.max(1))?;
+    let source = std::fs::read_to_string(&path)?;
+    let mut updated = String::with_capacity(source.len());
+    let mut renamed = false;
+    for line in source.lines() {
+        let rewritten = rewrite_conf_submap_line(line, old_name, new_name);
+        if rewritten != line {
+            renamed = true;
+        }
+        updated.push_str(&rewritten);
+        updated.push('\n');
+    }
+    if source.is_empty() || !source.ends_with('\n') {
+        updated.pop();
+    }
+    if !renamed {
+        return Err(WriteError::Invalid(format!(
+            "could not find submap = {old_name}"
+        )));
+    }
+    write_config_atomic(&path, &updated)?;
+    Ok(ok_result(path.display().to_string(), WriteMode::InPlace))
+}
+
+pub fn edit_submap_reset(_submap: &Submap, _reset: &str) -> Result<WriteResult, WriteError> {
+    Err(WriteError::Invalid(
+        "classic hyprland.conf uses `submap = reset` to leave a mode; per-submap reset targets are Lua-only".into(),
+    ))
+}
+
+fn rewrite_conf_submap_line(line: &str, old_name: &str, new_name: &str) -> String {
+    let trimmed = line.trim_start();
+    if let Some(value) = keyword_value(trimmed, "submap")
+        && value.trim() == old_name
+    {
+        let indent_len = line.len() - trimmed.len();
+        return format!("{}submap = {new_name}", &line[..indent_len]);
+    }
+    let needle = format!("submap, {old_name}");
+    let compact = format!("submap,{old_name}");
+    if line.contains(&needle) {
+        line.replace(&needle, &format!("submap, {new_name}"))
+    } else if line.contains(&compact) {
+        line.replace(&compact, &format!("submap,{new_name}"))
+    } else {
+        line.to_string()
+    }
 }
 
 pub fn save_config_override(config_path: &Path, merged: &Value) -> Result<WriteResult, WriteError> {

@@ -82,6 +82,161 @@ pub fn delete_submap(submap: &Submap) -> Result<WriteResult, WriteError> {
     Ok(ok_result(path.display().to_string(), WriteMode::InPlace))
 }
 
+/// Rename a submap in place and rewrite `hl.dsp.submap("old")` call sites in the same file.
+pub fn rename_submap(submap: &Submap, new_name: &str) -> Result<WriteResult, WriteError> {
+    let old_name = submap.name.trim();
+    let new_name = new_name.trim();
+    if old_name.is_empty() {
+        return Err(WriteError::Invalid("submap name empty".into()));
+    }
+    if new_name.is_empty() {
+        return Err(WriteError::Invalid(
+            "new submap name cannot be empty".into(),
+        ));
+    }
+    if new_name == "reset" || new_name == "global" {
+        return Err(WriteError::Invalid(format!("'{new_name}' is reserved")));
+    }
+    if old_name == new_name {
+        return Err(WriteError::Invalid("submap name is unchanged".into()));
+    }
+    if submap.source_file.is_empty() {
+        return Err(WriteError::Invalid("submap has no source location".into()));
+    }
+    let path = Path::new(&submap.source_file);
+    if !path.is_file() {
+        return Err(WriteError::Missing(submap.source_file.clone()));
+    }
+    let source = std::fs::read_to_string(path)?;
+    if find_define_submap_span(&source, new_name).is_some() {
+        return Err(WriteError::Invalid(format!(
+            "submap '{new_name}' already exists"
+        )));
+    }
+    let Some((start, end)) = find_define_submap_span(&source, old_name) else {
+        return Err(WriteError::Invalid(format!(
+            "could not find hl.define_submap(\"{old_name}\")"
+        )));
+    };
+    let header = rewrite_define_submap_header(&source[start..end], new_name, None)?;
+    let mut updated = String::with_capacity(source.len() + header.len());
+    updated.push_str(&source[..start]);
+    updated.push_str(&header);
+    updated.push_str(&source[end..]);
+    updated = rewrite_submap_dispatcher_calls(&updated, old_name, new_name);
+    write_config_atomic(path, &updated)?;
+    Ok(ok_result(path.display().to_string(), WriteMode::InPlace))
+}
+
+/// Set or clear the optional reset argument of `hl.define_submap`.
+///
+/// An empty `reset` writes `hl.define_submap("name", function() …)`.
+/// A non-empty reset writes `hl.define_submap("name", "reset", function() …)`.
+pub fn edit_submap_reset(submap: &Submap, reset: &str) -> Result<WriteResult, WriteError> {
+    let name = submap.name.trim();
+    let reset = reset.trim();
+    if name.is_empty() {
+        return Err(WriteError::Invalid("submap name empty".into()));
+    }
+    if submap.source_file.is_empty() {
+        return Err(WriteError::Invalid("submap has no source location".into()));
+    }
+    let path = Path::new(&submap.source_file);
+    if !path.is_file() {
+        return Err(WriteError::Missing(submap.source_file.clone()));
+    }
+    let source = std::fs::read_to_string(path)?;
+    let Some((start, end)) = find_define_submap_span(&source, name) else {
+        return Err(WriteError::Invalid(format!(
+            "could not find hl.define_submap(\"{name}\")"
+        )));
+    };
+    let header = rewrite_define_submap_header(&source[start..end], name, Some(reset))?;
+    let mut updated = String::with_capacity(source.len() + header.len());
+    updated.push_str(&source[..start]);
+    updated.push_str(&header);
+    updated.push_str(&source[end..]);
+    write_config_atomic(path, &updated)?;
+    Ok(ok_result(path.display().to_string(), WriteMode::InPlace))
+}
+
+fn rewrite_define_submap_header(
+    block: &str,
+    name: &str,
+    reset: Option<&str>,
+) -> Result<String, WriteError> {
+    let Some(fn_rel) = block.find("function") else {
+        return Err(WriteError::Invalid(
+            "malformed define_submap: missing function".into(),
+        ));
+    };
+    let reset = match reset {
+        Some(value) => value.to_string(),
+        None => current_reset_from_header(&block[..fn_rel]),
+    };
+    let mut header = format!("hl.define_submap({}", lua_string_literal(name));
+    if !reset.is_empty() {
+        header.push_str(", ");
+        header.push_str(&lua_string_literal(&reset));
+    }
+    header.push_str(", ");
+    header.push_str(&block[fn_rel..]);
+    Ok(header)
+}
+
+fn current_reset_from_header(header: &str) -> String {
+    // hl.define_submap("name", "reset", function
+    let Some(after_name) = header.find(',') else {
+        return String::new();
+    };
+    let rest = header[after_name + 1..].trim();
+    if rest.starts_with("function") {
+        return String::new();
+    }
+    first_lua_string(rest).unwrap_or_default()
+}
+
+fn first_lua_string(raw: &str) -> Option<String> {
+    let raw = raw.trim();
+    let quote = raw.chars().next()?;
+    if quote != '"' && quote != '\'' {
+        return None;
+    }
+    let mut out = String::new();
+    let mut chars = raw[quote.len_utf8()..].chars();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            if let Some(next) = chars.next() {
+                out.push(next);
+            }
+            continue;
+        }
+        if ch == quote {
+            return Some(out);
+        }
+        out.push(ch);
+    }
+    None
+}
+
+fn rewrite_submap_dispatcher_calls(source: &str, old: &str, new: &str) -> String {
+    let replacements = [
+        (
+            format!("hl.dsp.submap({})", lua_string_literal(old)),
+            format!("hl.dsp.submap({})", lua_string_literal(new)),
+        ),
+        (
+            format!("hl.dsp.submap('{}')", old.replace('\'', "\\'")),
+            format!("hl.dsp.submap('{}')", new.replace('\'', "\\'")),
+        ),
+    ];
+    let mut out = source.to_string();
+    for (from, to) in replacements {
+        out = out.replace(&from, &to);
+    }
+    out
+}
+
 /// Insert `bind_line` inside a managed `hl.define_submap("name", function() … end)`.
 pub(crate) fn insert_bind_into_managed_submap(
     source: &str,

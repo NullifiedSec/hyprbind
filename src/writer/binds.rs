@@ -24,6 +24,19 @@ pub fn save_bind(
     action: &str,
     shared_source: bool,
 ) -> Result<WriteResult, WriteError> {
+    save_bind_with_flags(bind, name, keys, action, shared_source, None)
+}
+
+/// Like [`save_bind`], but writes `flags` when provided. `None` keeps the
+/// bind's existing flags so GTK / backup callers stay unchanged.
+pub fn save_bind_with_flags(
+    bind: &Keybind,
+    name: &str,
+    keys: &str,
+    action: &str,
+    shared_source: bool,
+    flags: Option<&[String]>,
+) -> Result<WriteResult, WriteError> {
     let name = name.trim();
     let keys = keys.trim();
     let action = action.trim();
@@ -53,10 +66,11 @@ pub fn save_bind(
         return Err(WriteError::Missing(bind.source_file.clone()));
     }
 
+    let flags = flags.unwrap_or(&bind.flags);
     if shared_source {
-        materialize_override(path, bind, name, keys, action)
+        materialize_override(path, bind, name, keys, action, flags)
     } else {
-        update_in_place(path, bind, name, keys, action)
+        update_in_place(path, bind, name, keys, action, flags)
     }
 }
 
@@ -91,6 +105,17 @@ pub fn add_bind(
     action: &str,
     submap: &str,
 ) -> Result<WriteResult, WriteError> {
+    add_bind_with_flags(config_path, name, keys, action, submap, &[])
+}
+
+pub fn add_bind_with_flags(
+    config_path: &Path,
+    name: &str,
+    keys: &str,
+    action: &str,
+    submap: &str,
+    flags: &[String],
+) -> Result<WriteResult, WriteError> {
     let name = name.trim();
     let keys = keys.trim();
     let action = action.trim();
@@ -117,7 +142,7 @@ pub fn add_bind(
     let source = std::fs::read_to_string(config_path)?;
     let action_expr = format_action(action, "")?;
     let keys_expr = format_keys(keys)?;
-    let opts = format_opts(&[], name);
+    let opts = format_opts(flags, name);
     let line = format!("hl.bind({keys_expr}, {action_expr}, {opts})");
 
     if submap.is_empty() {
@@ -145,12 +170,13 @@ fn update_in_place(
     name: &str,
     keys: &str,
     action: &str,
+    flags: &[String],
 ) -> Result<WriteResult, WriteError> {
     let source = std::fs::read_to_string(path)?;
     let (start, end) = find_bind_call_span(&source, bind.source_line)?;
     let action_expr = format_action(action, &bind.action)?;
     let keys_expr = format_keys(keys)?;
-    let opts = format_opts(&bind.flags, name);
+    let opts = format_opts(flags, name);
     let replacement = format!("hl.bind({keys_expr}, {action_expr}, {opts})");
 
     let mut updated = String::with_capacity(source.len() + replacement.len());
@@ -168,9 +194,10 @@ fn materialize_override(
     name: &str,
     keys: &str,
     action: &str,
+    flags: &[String],
 ) -> Result<WriteResult, WriteError> {
     let source = std::fs::read_to_string(path)?;
-    let opts = format_opts(&bind.flags, name);
+    let opts = format_opts(flags, name);
     let action_expr = format_action(action, &bind.action)?;
     let keys_expr = format_keys(keys)?;
     let line = format!(

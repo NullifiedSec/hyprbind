@@ -16,6 +16,7 @@ ApplicationWindow {
     flags: Qt.Window | Qt.FramelessWindowHint
 
     property string currentPage: "Overview"
+    property string pendingBindsSubmap: ""
     property string pendingPage: ""
     property string configPath: ""
     property string statusMessage: "Ready."
@@ -459,10 +460,10 @@ ApplicationWindow {
     }
 
     Component { id: overviewComponent; OverviewPage { bridge: backend; darkMode: appWindow.darkMode; onStatus: message => appWindow.setStatus(message); onConfigResolved: path => appWindow.configPath = path; onHealthChanged: healthy => appWindow.backendHealthy = healthy; onNavigateRequested: page => appWindow.requestPage(page) } }
-    Component { id: bindsComponent; BindsPage { darkMode: appWindow.darkMode; onStatus: message => appWindow.setStatus(message); onConfigResolved: path => appWindow.configPath = path; onHealthChanged: healthy => appWindow.backendHealthy = healthy } }
+    Component { id: bindsComponent; BindsPage { darkMode: appWindow.darkMode; onStatus: message => appWindow.setStatus(message); onConfigResolved: path => appWindow.configPath = path; onHealthChanged: healthy => appWindow.backendHealthy = healthy; Component.onCompleted: { if (appWindow.pendingBindsSubmap.length) { applySubmapFilter(appWindow.pendingBindsSubmap); appWindow.pendingBindsSubmap = "" } } } }
     Component { id: variablesComponent; VariablesPage { bridge: backend; darkMode: appWindow.darkMode; onStatus: message => appWindow.setStatus(message); onConfigResolved: path => appWindow.configPath = path; onHealthChanged: healthy => appWindow.backendHealthy = healthy } }
     Component { id: environmentComponent; EnvironmentPage { bridge: backend; darkMode: appWindow.darkMode; onStatus: message => appWindow.setStatus(message); onConfigResolved: path => appWindow.configPath = path; onHealthChanged: healthy => appWindow.backendHealthy = healthy } }
-    Component { id: submapsComponent; SubmapsPage { darkMode: appWindow.darkMode; onStatus: message => appWindow.setStatus(message); onConfigResolved: path => appWindow.configPath = path; onHealthChanged: healthy => appWindow.backendHealthy = healthy } }
+    Component { id: submapsComponent; SubmapsPage { darkMode: appWindow.darkMode; onStatus: message => appWindow.setStatus(message); onConfigResolved: path => appWindow.configPath = path; onHealthChanged: healthy => appWindow.backendHealthy = healthy; onOpenBindsRequested: name => { appWindow.pendingBindsSubmap = name; appWindow.requestPage("Binds") } } }
     Component { id: startupComponent; StartupPage { darkMode: appWindow.darkMode; onStatus: message => appWindow.setStatus(message); onConfigResolved: path => appWindow.configPath = path; onHealthChanged: healthy => appWindow.backendHealthy = healthy } }
 
     Component { id: windowRulesComponent; RuleCatalogPage { kind: "window_rules"; darkMode: appWindow.darkMode; onStatus: message => appWindow.setStatus(message); onConfigResolved: path => appWindow.configPath = path; onHealthChanged: healthy => appWindow.backendHealthy = healthy } }
