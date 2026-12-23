@@ -12,6 +12,9 @@ Item {
     property int okCount: 0
     property int warnings: 0
     property int failures: 0
+    property bool loading: false
+    property bool loadFailed: false
+    property string loadError: ""
 
     readonly property bool compactToolbar: width < 760
     readonly property int summaryColumns: width >= 980 ? 3 : width >= 620 ? 2 : 1
@@ -43,20 +46,35 @@ Item {
         catch (error) { return { ok: false, error: "Invalid diagnostics response: " + error } }
     }
 
+    function focusFilter() {
+        searchField.forceActiveFocus()
+    }
+
     function load() {
+        loading = true
+        loadFailed = false
+        Qt.callLater(root.finishLoad)
+    }
+
+    function finishLoad() {
         const payload = parse(healthBridge.snapshot())
+        loading = false
         if (!payload.ok) {
             allChecks = []
             total = 0
             okCount = 0
             warnings = 0
-            failures = 1
+            failures = 0
+            loadFailed = true
+            loadError = payload.error || "Diagnostics failed to load"
             healthChanged(false)
-            status(payload.error || "Could not run health diagnostics.")
+            status(loadError)
             rebuildModel()
             return
         }
 
+        loadFailed = false
+        loadError = ""
         allChecks = payload.checks || []
         total = payload.total || allChecks.length
         okCount = payload.okCount || 0
@@ -91,10 +109,10 @@ Item {
     }
 
     function severityColor(severity) {
-        if (severity === "FAIL") return root.darkMode ? "#e39b96" : "#a84843"
-        if (severity === "WARN") return root.darkMode ? "#e6bd79" : "#98651d"
-        if (severity === "OK") return root.darkMode ? "#9bd2ad" : "#31744a"
-        return theme.textSecondary
+        if (severity === "FAIL") return theme.error
+        if (severity === "WARN") return theme.warning
+        if (severity === "OK") return theme.success
+        return theme.textMuted
     }
 
     function formatReport() {
@@ -170,6 +188,70 @@ Item {
                 value: root.failures.toString()
                 subtitle: root.failures === 0 ? "No blocking checks" : "Checks that are currently failing"
                 accent: root.failures === 0
+            }
+        }
+
+        Rectangle {
+            visible: root.loading
+            width: parent.width
+            height: visible ? 40 : 0
+            radius: theme.radiusCard
+            color: theme.surfaceCard
+            border.width: 1
+            border.color: theme.hairline
+
+            BusyIndicator {
+                anchors.left: parent.left
+                anchors.leftMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                width: 22
+                height: 22
+                running: root.loading
+            }
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 40
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Loading diagnostics…"
+                color: theme.textMuted
+                font.family: theme.fontUi
+                font.pixelSize: theme.fontMeta
+            }
+        }
+
+        Rectangle {
+            visible: root.loadFailed
+            width: parent.width
+            height: visible ? failBanner.implicitHeight + 24 : 0
+            radius: theme.radiusCard
+            color: theme.errorFill
+            border.width: 1
+            border.color: theme.errorBorder
+
+            Column {
+                id: failBanner
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: 12
+                spacing: 8
+                Text {
+                    width: parent.width
+                    text: "Diagnostics failed to load"
+                    color: theme.error
+                    font.family: theme.fontUi
+                    font.pixelSize: theme.fontBody
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    width: parent.width
+                    text: root.loadError
+                    color: theme.textMuted
+                    font.family: theme.fontUi
+                    font.pixelSize: theme.fontMeta
+                    wrapMode: Text.WordWrap
+                }
+                GlassButton { text: "Retry"; darkMode: root.darkMode; accent: true; onClicked: root.load() }
             }
         }
 
@@ -315,9 +397,9 @@ Item {
                         Text {
                             width: parent.width
                             text: category.toUpperCase()
-                            color: theme.alpha(theme.textSecondary, 0.64)
-                            font.family: "Inter"
-                            font.pixelSize: 9
+                            color: theme.textMuted
+                            font.family: theme.fontUi
+                            font.pixelSize: theme.fontMeta
                             font.weight: Font.DemiBold
                             font.letterSpacing: 0.7
                             elide: Text.ElideRight
@@ -351,7 +433,7 @@ Item {
                             text: severity
                             color: root.severityColor(severity)
                             font.family: "Inter"
-                            font.pixelSize: 9
+                            font.pixelSize: theme.fontMeta
                             font.weight: Font.DemiBold
                             font.letterSpacing: 0.5
                         }
@@ -368,9 +450,9 @@ Item {
                 Text {
                     width: parent.width
                     text: detail
-                    color: theme.alpha(theme.textSecondary, 0.88)
-                    font.family: "Inter"
-                    font.pixelSize: 11
+                    color: theme.textMuted
+                    font.family: theme.fontUi
+                    font.pixelSize: theme.fontMeta
                     lineHeight: 1.2
                     wrapMode: Text.WordWrap
                 }
@@ -379,9 +461,9 @@ Item {
                     visible: fixHint.length > 0
                     width: parent.width
                     text: fixHint
-                    color: theme.alpha(theme.textSecondary, 0.68)
-                    font.family: "Inter"
-                    font.pixelSize: 10
+                    color: theme.textMuted
+                    font.family: theme.fontUi
+                    font.pixelSize: theme.fontMeta
                     lineHeight: 1.2
                     wrapMode: Text.WordWrap
                 }
@@ -412,9 +494,9 @@ Item {
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: fixCommand
-                        color: theme.alpha(theme.textPrimary, 0.76)
-                        font.family: "monospace"
-                        font.pixelSize: 10
+                        color: theme.textPrimary
+                        font.family: theme.fontCode
+                        font.pixelSize: theme.fontMeta
                         elide: Text.ElideRight
                     }
                 }
@@ -424,7 +506,7 @@ Item {
         Column {
             anchors.centerIn: parent
             width: Math.min(parent.width - 36, 420)
-            visible: checkModel.count === 0
+            visible: !root.loading && !root.loadFailed && checkModel.count === 0
             spacing: 10
 
             UiIcon {
@@ -432,7 +514,7 @@ Item {
                 height: 28
                 anchors.horizontalCenter: parent.horizontalCenter
                 name: "heart"
-                iconColor: theme.alpha(theme.textSecondary, 0.66)
+                iconColor: theme.textMuted
             }
 
             Text {

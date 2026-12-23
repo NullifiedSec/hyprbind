@@ -17,15 +17,16 @@ Rectangle {
     signal toggleLivePreviewRequested()
     signal restoreRequested()
     signal reloadRequested()
+    signal finderRequested()
 
     HyprbindTheme { id: theme; darkMode: root.darkMode }
     WindowControlBridge { id: windowBridge }
 
     readonly property bool showTagline: width >= 1180
     readonly property bool showActionLabels: width >= 1010
-    readonly property bool compact: width < 900
+    readonly property bool compact: width < 880
 
-    height: 55
+    height: theme.heightTopBar
     color: theme.toolbarFill
 
     function parse(raw) {
@@ -69,25 +70,25 @@ Rectangle {
         id: brandRow
         z: 2
         anchors.left: parent.left
-        anchors.leftMargin: root.compact ? 14 : 20
+        anchors.leftMargin: root.compact ? 12 : 16
         anchors.right: actionRow.left
-        anchors.rightMargin: 18
+        anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 16
+        spacing: 12
         clip: true
 
         Text {
             text: "Hyprbind"
             color: theme.textPrimary
-            font.family: "Inter"
-            font.pixelSize: root.compact ? 17 : 18
+            font.family: theme.fontUi
+            font.pixelSize: theme.fontSection
             font.weight: Font.DemiBold
         }
 
         Rectangle {
             visible: root.showTagline
             width: 1
-            height: 23
+            height: 20
             color: theme.divider
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -95,9 +96,9 @@ Rectangle {
         Text {
             visible: root.showTagline
             text: "Configure. Bind. Customize."
-            color: theme.alpha(theme.textSecondary, 0.72)
-            font.family: "Inter"
-            font.pixelSize: 12
+            color: theme.textMuted
+            font.family: theme.fontUi
+            font.pixelSize: theme.fontLabel
             anchors.verticalCenter: parent.verticalCenter
         }
     }
@@ -106,19 +107,26 @@ Rectangle {
         id: actionRow
         z: 3
         anchors.right: windowControls.left
-        anchors.rightMargin: root.compact ? 8 : 14
+        anchors.rightMargin: root.compact ? 8 : 12
         anchors.verticalCenter: parent.verticalCenter
         spacing: root.compact ? 4 : 6
 
+        IconButton {
+            iconName: "search"
+            tooltip: "Find settings · Ctrl+K"
+            darkMode: root.darkMode
+            implicitWidth: 34
+            implicitHeight: 34
+            onClicked: root.finderRequested()
+        }
+
         Button {
             id: themeButton
-            implicitWidth: root.showActionLabels ? 122 : 42
-            implicitHeight: 38
+            implicitWidth: root.showActionLabels ? 122 : 36
+            implicitHeight: 34
             padding: 0
             flat: true
             hoverEnabled: true
-            scale: pressed ? 0.975 : 1
-            Behavior on scale { NumberAnimation { duration: 80; easing.type: Easing.OutCubic } }
 
             contentItem: Item {
                 Row {
@@ -129,24 +137,19 @@ Rectangle {
                         width: 17
                         height: 17
                         name: root.darkMode ? "moon" : "sun"
-                        iconColor: themeButton.hovered
-                            ? theme.alpha(theme.accent, 0.88)
-                            : theme.alpha(theme.textPrimary, 0.86)
+                        darkMode: root.darkMode
+                        iconColor: themeButton.hovered ? theme.accent : theme.textPrimary
                         anchors.verticalCenter: parent.verticalCenter
-                        Behavior on iconColor { ColorAnimation { duration: 115 } }
                     }
 
                     Text {
                         visible: root.showActionLabels
                         text: root.darkMode ? "Dark mode" : "Light mode"
-                        color: themeButton.hovered
-                            ? theme.textPrimary
-                            : theme.alpha(theme.textPrimary, 0.86)
-                        font.family: "Inter"
-                        font.pixelSize: 12
+                        color: theme.textPrimary
+                        font.family: theme.fontUi
+                        font.pixelSize: theme.fontLabel
                         font.weight: Font.Medium
                         anchors.verticalCenter: parent.verticalCenter
-                        Behavior on color { ColorAnimation { duration: 115 } }
                     }
                 }
             }
@@ -154,31 +157,30 @@ Rectangle {
             background: Rectangle {
                 anchors.fill: parent
                 anchors.margins: 2
-                radius: 10
+                radius: theme.radiusControl
                 color: themeButton.pressed
-                    ? theme.alpha(theme.controlPressed, 0.82)
+                    ? theme.controlPressed
                     : themeButton.hovered
-                        ? theme.alpha(theme.controlHover, 0.86)
+                        ? theme.controlHover
                         : "transparent"
-                border.width: 0
-                Behavior on color { ColorAnimation { duration: 115; easing.type: Easing.OutCubic } }
             }
 
             onClicked: root.toggleThemeRequested()
-            ToolTip.visible: hovered && !root.showActionLabels
-            ToolTip.delay: 450
-            ToolTip.text: root.darkMode ? "Switch to light theme" : "Switch to dark theme"
+            UiToolTip {
+                visible: themeButton.hovered && !root.showActionLabels
+                delay: 450
+                text: root.darkMode ? "Switch to light theme" : "Switch to dark theme"
+                darkMode: root.darkMode
+            }
         }
 
         Button {
             id: livePreviewButton
-            implicitWidth: root.showActionLabels ? 136 : 42
-            implicitHeight: 38
+            implicitWidth: root.showActionLabels ? 136 : 36
+            implicitHeight: 34
             padding: 0
             flat: true
             hoverEnabled: true
-            scale: pressed ? 0.975 : 1
-            Behavior on scale { NumberAnimation { duration: 80; easing.type: Easing.OutCubic } }
 
             contentItem: Item {
                 Row {
@@ -189,38 +191,19 @@ Rectangle {
                         width: 17
                         height: 17
                         name: "realtime"
-                        iconColor: root.livePreviewEnabled
-                            ? theme.accent
-                            : livePreviewButton.hovered
-                                ? theme.alpha(theme.textPrimary, 0.90)
-                                : theme.alpha(theme.textSecondary, 0.82)
+                        darkMode: root.darkMode
+                        iconColor: root.livePreviewEnabled ? theme.accent : theme.textMuted
                         anchors.verticalCenter: parent.verticalCenter
-                        Behavior on iconColor { ColorAnimation { duration: 115 } }
                     }
 
                     Text {
                         visible: root.showActionLabels
                         text: "Live preview"
-                        color: root.livePreviewEnabled || livePreviewButton.hovered
-                            ? theme.textPrimary
-                            : theme.alpha(theme.textSecondary, 0.84)
-                        font.family: "Inter"
-                        font.pixelSize: 12
+                        color: root.livePreviewEnabled ? theme.textPrimary : theme.textMuted
+                        font.family: theme.fontUi
+                        font.pixelSize: theme.fontLabel
                         font.weight: root.livePreviewEnabled ? Font.Medium : Font.Normal
                         anchors.verticalCenter: parent.verticalCenter
-                        Behavior on color { ColorAnimation { duration: 115 } }
-                    }
-
-                    Rectangle {
-                        visible: root.showActionLabels
-                        width: 5
-                        height: 5
-                        radius: 2.5
-                        color: root.livePreviewEnabled
-                            ? theme.accent
-                            : theme.alpha(theme.textSecondary, livePreviewButton.hovered ? 0.42 : 0.24)
-                        anchors.verticalCenter: parent.verticalCenter
-                        Behavior on color { ColorAnimation { duration: 115 } }
                     }
                 }
             }
@@ -228,30 +211,31 @@ Rectangle {
             background: Rectangle {
                 anchors.fill: parent
                 anchors.margins: 2
-                radius: 10
+                radius: theme.radiusControl
                 color: livePreviewButton.pressed
-                    ? theme.alpha(theme.controlPressed, 0.82)
+                    ? theme.controlPressed
                     : livePreviewButton.hovered
-                        ? theme.alpha(theme.controlHover, 0.82)
+                        ? theme.controlHover
                         : "transparent"
-                border.width: 0
-                Behavior on color { ColorAnimation { duration: 115; easing.type: Easing.OutCubic } }
             }
 
             onClicked: root.toggleLivePreviewRequested()
-            ToolTip.visible: hovered && !root.showActionLabels
-            ToolTip.delay: 450
-            ToolTip.text: root.livePreviewEnabled ? "Disable Look & Feel live preview" : "Enable Look & Feel live preview"
+            UiToolTip {
+                visible: livePreviewButton.hovered && !root.showActionLabels
+                delay: 450
+                text: root.livePreviewEnabled ? "Disable Look & Feel live preview" : "Enable Look & Feel live preview"
+                darkMode: root.darkMode
+            }
         }
 
-        Rectangle { width: 1; height: 23; color: theme.divider; anchors.verticalCenter: parent.verticalCenter }
+        Rectangle { width: 1; height: 20; color: theme.divider; anchors.verticalCenter: parent.verticalCenter }
 
         IconButton {
             iconName: "history"
             tooltip: root.backupAvailable ? (root.backupAge.length ? "Restore latest snapshot · " + root.backupAge : "Restore latest snapshot") : "No snapshot available"
             darkMode: root.darkMode
-            implicitWidth: 36
-            implicitHeight: 36
+            implicitWidth: 34
+            implicitHeight: 34
             enabled: root.backupAvailable
             onClicked: root.restoreRequested()
         }
@@ -260,8 +244,8 @@ Rectangle {
             iconName: "reload"
             tooltip: "Reload current page"
             darkMode: root.darkMode
-            implicitWidth: 36
-            implicitHeight: 36
+            implicitWidth: 34
+            implicitHeight: 34
             onClicked: root.reloadRequested()
         }
     }
@@ -290,13 +274,11 @@ Rectangle {
                 readonly property string effectiveIcon: isRestoring ? "restore-window" : modelData.icon
                 readonly property string effectiveTip: isRestoring ? "Restore" : modelData.tip
 
-                implicitWidth: root.compact ? 36 : 39
-                implicitHeight: 36
+                implicitWidth: root.compact ? 34 : 36
+                implicitHeight: 34
                 padding: 0
                 flat: true
                 hoverEnabled: true
-                scale: pressed ? 0.94 : 1.0
-                Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
 
                 contentItem: Item {
                     UiIcon {
@@ -304,19 +286,19 @@ Rectangle {
                         width: 15
                         height: 15
                         name: windowButton.effectiveIcon
+                        darkMode: root.darkMode
                         strokeWidth: 1.30
-                        iconColor: windowButton.isClose && windowButton.hovered ? "#ffe4e1" : windowButton.hovered ? theme.alpha(theme.textPrimary, 0.96) : theme.alpha(theme.textSecondary, 0.82)
+                        iconColor: windowButton.isClose && windowButton.hovered ? theme.error : windowButton.hovered ? theme.textPrimary : theme.textMuted
                     }
                 }
 
                 background: Rectangle {
                     radius: 9
                     color: windowButton.isClose && windowButton.hovered
-                        ? Qt.rgba(0.72, 0.18, 0.20, windowButton.pressed ? 0.58 : 0.44)
+                        ? theme.errorFill
                         : windowButton.pressed ? theme.controlPressed : windowButton.hovered ? theme.hoverFill : "transparent"
                     border.width: windowButton.hovered && !windowButton.isClose ? 1 : 0
                     border.color: theme.controlRim
-                    Behavior on color { ColorAnimation { duration: 100 } }
                 }
 
                 onClicked: {
@@ -325,9 +307,12 @@ Rectangle {
                     else root.appWindow.close()
                 }
 
-                ToolTip.visible: hovered
-                ToolTip.delay: 450
-                ToolTip.text: effectiveTip
+                UiToolTip {
+                    visible: windowButton.hovered
+                    delay: 450
+                    text: windowButton.effectiveTip
+                    darkMode: root.darkMode
+                }
             }
         }
     }

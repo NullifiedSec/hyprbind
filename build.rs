@@ -41,6 +41,10 @@ fn main() {
                 "qml/GuidedToggleChip.qml",
                 "qml/AdvancedJsonDrawer.qml",
                 "qml/GuidedCatalogEditor.qml",
+                "qml/UiToolTip.qml",
+                "qml/BaseDialog.qml",
+                "qml/ConfirmDialog.qml",
+                "qml/CommandPalette.qml",
             ])
             .depend("QtQuick")
             .depend("QtQuick.Controls")

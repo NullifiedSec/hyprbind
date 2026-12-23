@@ -3,7 +3,8 @@ import QtQuick
 Canvas {
     id: icon
     property string name: "plus"
-    property color iconColor: "#d7e0e6"
+    property bool darkMode: true
+    property color iconColor: darkMode ? "#eef2f3" : "#182328"
     property real strokeWidth: 1.65
 
     implicitWidth: 20

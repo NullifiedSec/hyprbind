@@ -41,9 +41,9 @@ Item {
             Text {
                 width: parent.width
                 text: root.subtitle
-                color: theme.alpha(theme.textSecondary, 0.78)
-                font.family: "Inter"
-                font.pixelSize: 11
+                color: theme.textMuted
+                font.family: theme.fontUi
+                font.pixelSize: theme.fontMeta
                 elide: Text.ElideRight
             }
         }

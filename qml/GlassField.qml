@@ -6,11 +6,11 @@ TextField {
     property bool darkMode: true
     HyprbindTheme { id: theme; darkMode: control.darkMode }
 
-    implicitHeight: 43
+    implicitHeight: 38
     leftPadding: 14
     rightPadding: 14
     color: theme.textPrimary
-    placeholderTextColor: theme.alpha(theme.textSecondary, 0.72)
+    placeholderTextColor: theme.textMuted
     selectionColor: theme.alpha(theme.foreground, control.darkMode ? 0.14 : 0.16)
     selectedTextColor: theme.textPrimary
     font.family: "Inter"
@@ -18,7 +18,7 @@ TextField {
     selectByMouse: true
 
     background: Rectangle {
-        radius: 14
+        radius: 10
         antialiasing: true
         color: theme.searchFill
         border.width: 1

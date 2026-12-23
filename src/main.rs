@@ -4,6 +4,7 @@ mod bundle;
 mod bundle_ui;
 mod cli;
 mod clients;
+mod conf;
 mod config;
 mod conflicts;
 mod curve_editor;
