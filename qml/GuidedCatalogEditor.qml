@@ -163,6 +163,7 @@ Popup {
                     throw new Error("fields must be a JSON object")
                 fieldsDraft = cloneObject(fields)
             }
+            syncAnimationDuration()
             errorText = ""
             return true
         } catch (error) {
@@ -298,8 +299,7 @@ Popup {
             return [
                 { group: "fields", key: "bezier", label: "Bezier curve", placeholder: "easeOutQuint", numeric: false },
                 { group: "fields", key: "spring", label: "Spring curve", placeholder: "easy", numeric: false },
-                { group: "fields", key: "style", label: "Style", placeholder: "popin 87%", numeric: false },
-                { group: "fields", key: "speed", label: "Speed", placeholder: "5", numeric: true }
+                { group: "fields", key: "style", label: "Style", placeholder: "popin 87%", numeric: false }
             ]
         }
         if (kind === "gestures") {
@@ -413,8 +413,16 @@ Popup {
             if (!item && kind === "animations" && fieldsDraft.speed === undefined)
                 fieldsDraft = Object.assign({}, fieldsDraft, { speed: 5 })
         }
+        syncAnimationDuration()
         refreshJsonFromDrafts()
         open()
+    }
+
+    function syncAnimationDuration() {
+        if (kind !== "animations")
+            return
+        const speed = fieldsDraft && fieldsDraft.speed !== undefined ? Number(fieldsDraft.speed) : 5
+        durationSlider.setDuration(isNaN(speed) ? 5 : speed)
     }
 
     function goNext() {
@@ -575,6 +583,14 @@ Popup {
                     font.family: "Inter"
                     font.pixelSize: 11
                     wrapMode: Text.WordWrap
+                }
+
+                AnimationDurationSlider {
+                    id: durationSlider
+                    visible: editor.kind === "animations" && editor.currentStep === 2
+                    width: parent.width
+                    darkMode: editor.darkMode
+                    onEdited: value => editor.setField("fields", "speed", String(value), true)
                 }
 
                 Flow {

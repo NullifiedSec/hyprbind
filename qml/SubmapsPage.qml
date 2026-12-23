@@ -15,6 +15,7 @@ Item {
     signal status(string message)
     signal configResolved(string path)
     signal healthChanged(bool healthy)
+    signal openBindsRequested(string submapName)
 
     HyprbindTheme { id: theme; darkMode: root.darkMode }
     SubmapsBridge { id: submapsBackend }
@@ -78,6 +79,50 @@ Item {
         addEditor.close()
         load()
         status(payload.message || "Submap added.")
+    }
+
+    function openEditEditor() {
+        const selected = selectedSubmap()
+        if (!selected)
+            return
+        renameField.text = selected.name
+        resetField.text = selected.reset || ""
+        editError.text = ""
+        editEditor.open()
+        renameField.forceActiveFocus()
+    }
+
+    function saveSubmapEdits() {
+        const selected = selectedSubmap()
+        if (!selected)
+            return
+        const nextName = renameField.text.trim()
+        if (nextName !== selected.name) {
+            const renamed = parse(submapsBackend.renameSubmap(selected.entryId, nextName))
+            if (!renamed.ok) {
+                editError.text = renamed.error || "Could not rename submap."
+                status(editError.text)
+                return
+            }
+            load()
+        }
+        const nextReset = resetField.text.trim()
+        if (nextReset !== (selected.reset || "")) {
+            let resetId = selected.entryId
+            for (let i = 0; i < allSubmaps.length; ++i) {
+                if (allSubmaps[i].name === nextName)
+                    resetId = allSubmaps[i].entryId
+            }
+            const resetPayload = parse(submapsBackend.editSubmapReset(resetId, nextReset))
+            if (!resetPayload.ok) {
+                editError.text = resetPayload.error || "Could not update submap reset."
+                status(editError.text)
+                return
+            }
+        }
+        editEditor.close()
+        load()
+        status("Submap updated.")
     }
 
     function focusFilter() {
@@ -158,6 +203,14 @@ Item {
                 darkMode: root.darkMode
                 accent: true
                 onClicked: root.openAddEditor()
+            }
+
+            IconButton {
+                iconName: "edit"
+                tooltip: "Rename or edit reset"
+                darkMode: root.darkMode
+                enabled: root.selectedId >= 0
+                onClicked: root.openEditEditor()
             }
 
             IconButton {
@@ -309,6 +362,10 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     onClicked: root.selectedId = entryId
+                    onDoubleClicked: {
+                        root.selectedId = entryId
+                        root.openBindsRequested(name)
+                    }
                 }
             }
         }
@@ -366,6 +423,38 @@ Item {
                 accent: true
                 anchors.horizontalCenter: parent.horizontalCenter
                 onClicked: root.openAddEditor()
+            }
+        }
+    }
+
+    Popup {
+        id: editEditor
+        width: Math.min(460, root.width - 32)
+        height: 320
+        x: Math.round((root.width - width) / 2)
+        y: Math.round((root.height - height) / 2)
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape
+        padding: 0
+        Overlay.modal: Rectangle { color: theme.alpha(theme.background, root.darkMode ? 0.46 : 0.24) }
+        background: Rectangle { radius: 18; color: theme.alpha(theme.familyShell, 0.96); border.width: 1; border.color: theme.shellRim }
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 22
+            spacing: 12
+            Text { text: "Edit submap"; color: theme.textPrimary; font.family: "Inter"; font.pixelSize: 20; font.weight: Font.DemiBold }
+            Text { width: parent.width; text: "Rename the submap or set the reset target. Double-click a row to open its binds."; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 11; wrapMode: Text.WordWrap }
+            GlassField { id: renameField; width: parent.width; darkMode: root.darkMode; placeholderText: "Name" }
+            GlassField { id: resetField; width: parent.width; darkMode: root.darkMode; placeholderText: "Reset submap (optional)" }
+            Text { id: editError; width: parent.width; visible: text.length > 0; color: theme.danger; font.family: "Inter"; font.pixelSize: 11; wrapMode: Text.WordWrap }
+            Row {
+                anchors.right: parent.right
+                spacing: 8
+                GlassButton { text: "View binds"; darkMode: root.darkMode; onClicked: { const selected = root.selectedSubmap(); if (selected) root.openBindsRequested(selected.name) } }
+                GlassButton { text: "Cancel"; darkMode: root.darkMode; onClicked: editEditor.close() }
+                GlassButton { text: "Save"; darkMode: root.darkMode; accent: true; enabled: renameField.text.trim().length > 0; onClicked: root.saveSubmapEdits() }
             }
         }
     }

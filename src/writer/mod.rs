@@ -64,6 +64,21 @@ pub fn save_bind(
     }
 }
 
+pub fn save_bind_with_flags(
+    bind: &Keybind,
+    name: &str,
+    keys: &str,
+    action: &str,
+    shared_source: bool,
+    flags: Option<&[String]>,
+) -> Result<WriteResult, WriteError> {
+    if conf_source(&bind.source_file) {
+        crate::conf::save_bind_with_flags(bind, name, keys, action, shared_source, flags)
+    } else {
+        binds::save_bind_with_flags(bind, name, keys, action, shared_source, flags)
+    }
+}
+
 pub fn delete_bind(bind: &Keybind, shared_source: bool) -> Result<WriteResult, WriteError> {
     if conf_source(&bind.source_file) {
         crate::conf::delete_bind(bind, shared_source)
@@ -83,6 +98,21 @@ pub fn add_bind(
         crate::conf::add_bind(config_path, name, keys, action, submap)
     } else {
         binds::add_bind(config_path, name, keys, action, submap)
+    }
+}
+
+pub fn add_bind_with_flags(
+    config_path: &Path,
+    name: &str,
+    keys: &str,
+    action: &str,
+    submap: &str,
+    flags: &[String],
+) -> Result<WriteResult, WriteError> {
+    if is_conf_path(config_path) {
+        crate::conf::add_bind_with_flags(config_path, name, keys, action, submap, flags)
+    } else {
+        binds::add_bind_with_flags(config_path, name, keys, action, submap, flags)
     }
 }
 
@@ -430,6 +460,22 @@ pub fn delete_submap(submap: &Submap) -> Result<WriteResult, WriteError> {
         crate::conf::delete_submap(submap)
     } else {
         submaps::delete_submap(submap)
+    }
+}
+
+pub fn rename_submap(submap: &Submap, new_name: &str) -> Result<WriteResult, WriteError> {
+    if conf_source(&submap.source_file) {
+        crate::conf::rename_submap(submap, new_name)
+    } else {
+        submaps::rename_submap(submap, new_name)
+    }
+}
+
+pub fn edit_submap_reset(submap: &Submap, reset: &str) -> Result<WriteResult, WriteError> {
+    if conf_source(&submap.source_file) {
+        crate::conf::edit_submap_reset(submap, reset)
+    } else {
+        submaps::edit_submap_reset(submap, reset)
     }
 }
 
