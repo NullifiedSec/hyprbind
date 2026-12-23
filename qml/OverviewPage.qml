@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import dev.hyprbinds.ui
 
 Item {
     id: root
@@ -9,8 +10,14 @@ Item {
     property bool darkMode: true
     property string configPath: ""
     property bool healthy: true
+    property bool configReadable: true
+    property string loadError: ""
     property int environmentCount: 0
     property int variableCount: 0
+    property int bindCount: 0
+    property int ruleCount: 0
+    property int healthFailures: 0
+    property int healthWarnings: 0
     property bool backupAvailable: false
     property string backupAge: ""
     property bool blurEnabled: false
@@ -23,8 +30,11 @@ Item {
     signal status(string message)
     signal configResolved(string path)
     signal healthChanged(bool healthy)
+    signal navigateRequested(string page)
 
     HyprbindTheme { id: theme; darkMode: root.darkMode }
+    CatalogBridge { id: catalog }
+    HealthBridge { id: healthBridge }
 
     function parse(raw) {
         try { return JSON.parse(raw) }
@@ -36,21 +46,39 @@ Item {
         const vars = parse(bridge.variablesSnapshot())
         const look = parse(bridge.lookFeelSnapshot())
         const ui = parse(bridge.uiSnapshot())
+        const binds = parse(catalog.snapshot("binds"))
+        const windowRules = parse(catalog.snapshot("window_rules"))
+        const layerRules = parse(catalog.snapshot("layer_rules"))
+        const workspaceRules = parse(catalog.snapshot("workspace_rules"))
+        const health = parse(healthBridge.snapshot())
 
-        configPath = env.configPath || vars.configPath || ""
+        configPath = env.configPath || vars.configPath || binds.configPath || ""
         configResolved(configPath)
         environmentCount = env.ok ? (env.env || []).length : 0
         variableCount = vars.ok ? (vars.variables || []).length : 0
+        bindCount = binds.ok ? (binds.items || []).length : 0
+        ruleCount = (windowRules.ok ? (windowRules.items || []).length : 0)
+            + (layerRules.ok ? (layerRules.items || []).length : 0)
+            + (workspaceRules.ok ? (workspaceRules.items || []).length : 0)
+        healthFailures = health.ok ? (health.failures || 0) : 0
+        healthWarnings = health.ok ? (health.warnings || 0) : 0
         backupAvailable = ui.hasBackup === true
         backupAge = ui.backupAge || ""
         blurEnabled = look.blurEnabled === true
         rounding = look.rounding || 0
         inactiveOpacity = look.inactiveOpacity === undefined ? 1.0 : look.inactiveOpacity
-        healthy = env.ok === true && vars.ok === true && look.ok === true && ui.ok === true
-        healthChanged(healthy)
 
+        configReadable = env.ok === true && vars.ok === true && look.ok === true
+        healthy = configReadable && ui.ok === true && binds.ok === true
+        healthChanged(healthy)
+        loadError = env.error || vars.error || look.error || ui.error || binds.error || ""
+
+        if (!configReadable) {
+            status(loadError || "Configuration could not be read.")
+            return
+        }
         if (!healthy) {
-            status(env.error || vars.error || look.error || ui.error || "Overview loaded with errors.")
+            status(loadError || "Overview loaded with errors.")
             return
         }
         status("Overview refreshed.")
@@ -72,13 +100,66 @@ Item {
             spacing: 14
 
             GlassPanel {
+                visible: !root.configReadable
+                Layout.fillWidth: true
+                Layout.preferredHeight: recoveryColumn.implicitHeight + 36
+                darkMode: root.darkMode
+                cornerRadius: theme.radiusCard
+                color: theme.errorFill
+                border.color: theme.errorBorder
+
+                Column {
+                    id: recoveryColumn
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 18
+                    spacing: 12
+
+                    Text {
+                        width: parent.width
+                        text: "Configuration needs recovery"
+                        color: theme.textPrimary
+                        font.family: theme.fontUi
+                        font.pixelSize: theme.fontPageTitle
+                        font.weight: theme.fontWeightPageTitle
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: root.loadError.length ? root.loadError : "Hyprbind could not read the managed configuration."
+                        color: theme.textMuted
+                        font.family: theme.fontUi
+                        font.pixelSize: theme.fontBody
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: root.configPath.length ? root.configPath : "Config path unresolved"
+                        color: theme.textPrimary
+                        font.family: theme.fontCode
+                        font.pixelSize: theme.fontMeta
+                        elide: Text.ElideMiddle
+                    }
+
+                    Row {
+                        spacing: 8
+                        GlassButton { text: "Import Bundle"; darkMode: root.darkMode; accent: true; onClicked: root.navigateRequested("Import / Export") }
+                        GlassButton { text: "Open Health"; darkMode: root.darkMode; onClicked: root.navigateRequested("Health") }
+                        GlassButton { text: "Retry"; darkMode: root.darkMode; onClicked: root.load() }
+                    }
+                }
+            }
+
+            GlassPanel {
                 id: hero
+                visible: root.configReadable
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.compactHero ? 238 : 156
                 darkMode: root.darkMode
-                cornerRadius: 17
+                cornerRadius: theme.radiusCard
                 elevated: false
-                tint: root.healthy ? theme.accent : theme.danger
 
                 Item {
                     id: statusBlock
@@ -105,6 +186,7 @@ Item {
                             width: 22
                             height: 22
                             name: root.healthy ? "check" : "info"
+                            darkMode: root.darkMode
                             iconColor: root.healthy ? theme.accent : theme.danger
                             strokeWidth: 1.75
                         }
@@ -121,8 +203,8 @@ Item {
                             width: parent.width
                             text: root.healthy ? "Configuration ready" : "Configuration needs attention"
                             color: theme.textPrimary
-                            font.family: "Inter"
-                            font.pixelSize: root.compactHero ? 19 : 21
+                            font.family: theme.fontUi
+                            font.pixelSize: theme.fontPageTitle
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }
@@ -132,9 +214,9 @@ Item {
                             text: root.healthy
                                 ? "Hyprbind is reading the managed configuration cleanly."
                                 : "One or more configuration sources could not be read."
-                            color: theme.alpha(theme.textSecondary, 0.82)
-                            font.family: "Inter"
-                            font.pixelSize: 11
+                            color: theme.textMuted
+                            font.family: theme.fontUi
+                            font.pixelSize: theme.fontMeta
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -166,9 +248,9 @@ Item {
                             anchors.left: parent.left
                             anchors.top: parent.top
                             text: "CONFIG SOURCE"
-                            color: theme.alpha(theme.textSecondary, 0.66)
-                            font.family: "Inter"
-                            font.pixelSize: 9
+                            color: theme.textMuted
+                            font.family: theme.fontUi
+                            font.pixelSize: theme.fontMeta
                             font.weight: Font.DemiBold
                             font.letterSpacing: 0.8
                         }
@@ -178,9 +260,9 @@ Item {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             text: root.configPath.length ? root.configPath : "Config path unresolved"
-                            color: theme.alpha(theme.textPrimary, 0.90)
-                            font.family: "monospace"
-                            font.pixelSize: 10
+                            color: theme.textPrimary
+                            font.family: theme.fontCode
+                            font.pixelSize: theme.fontMeta
                             elide: Text.ElideMiddle
                         }
                     }
@@ -199,9 +281,9 @@ Item {
                             anchors.left: parent.left
                             anchors.top: parent.top
                             text: "RECOVERY"
-                            color: theme.alpha(theme.textSecondary, 0.66)
-                            font.family: "Inter"
-                            font.pixelSize: 9
+                            color: theme.textMuted
+                            font.family: theme.fontUi
+                            font.pixelSize: theme.fontMeta
                             font.weight: Font.DemiBold
                             font.letterSpacing: 0.8
                         }
@@ -213,9 +295,9 @@ Item {
                             text: root.backupAvailable
                                 ? (root.backupAge.length ? root.backupAge : "Snapshot available")
                                 : "No snapshot yet"
-                            color: root.backupAvailable ? theme.accent : theme.textSecondary
-                            font.family: "Inter"
-                            font.pixelSize: 10
+                            color: root.backupAvailable ? theme.accent : theme.textMuted
+                            font.family: theme.fontUi
+                            font.pixelSize: theme.fontMeta
                             font.weight: Font.Medium
                             elide: Text.ElideRight
                         }
@@ -224,13 +306,14 @@ Item {
             }
 
             RowLayout {
+                visible: root.configReadable
                 Layout.fillWidth: true
                 spacing: 10
                 Text {
                     text: "AT A GLANCE"
-                    color: theme.alpha(theme.textSecondary, 0.66)
-                    font.family: "Inter"
-                    font.pixelSize: 10
+                    color: theme.textMuted
+                    font.family: theme.fontUi
+                    font.pixelSize: theme.fontMeta
                     font.weight: Font.DemiBold
                     font.letterSpacing: 1.0
                 }
@@ -242,6 +325,7 @@ Item {
             }
 
             GridLayout {
+                visible: root.configReadable
                 Layout.fillWidth: true
                 columns: root.metricColumns
                 columnSpacing: 14
@@ -250,11 +334,43 @@ Item {
                 SummaryCard {
                     Layout.fillWidth: true
                     darkMode: root.darkMode
+                    iconName: "keyboard"
+                    title: "BINDS"
+                    value: root.bindCount.toString()
+                    subtitle: root.bindCount === 1 ? "1 managed keybind" : root.bindCount + " managed keybinds"
+                    accent: true
+                }
+
+                SummaryCard {
+                    Layout.fillWidth: true
+                    darkMode: root.darkMode
+                    iconName: "window"
+                    title: "RULES"
+                    value: root.ruleCount.toString()
+                    subtitle: root.ruleCount === 1 ? "1 window, layer, or workspace rule" : root.ruleCount + " window, layer, and workspace rules"
+                }
+
+                SummaryCard {
+                    Layout.fillWidth: true
+                    darkMode: root.darkMode
+                    iconName: "heart"
+                    title: "HEALTH"
+                    value: root.healthFailures > 0 ? String(root.healthFailures) : (root.healthWarnings > 0 ? String(root.healthWarnings) : "OK")
+                    subtitle: root.healthFailures > 0
+                        ? (root.healthFailures === 1 ? "1 failing check" : root.healthFailures + " failing checks")
+                        : root.healthWarnings > 0
+                            ? (root.healthWarnings === 1 ? "1 warning" : root.healthWarnings + " warnings")
+                            : "Diagnostics look clear"
+                    accent: root.healthFailures === 0
+                }
+
+                SummaryCard {
+                    Layout.fillWidth: true
+                    darkMode: root.darkMode
                     iconName: "document"
                     title: "ENVIRONMENT"
                     value: root.environmentCount.toString()
                     subtitle: root.environmentCount === 1 ? "1 environment variable" : root.environmentCount + " environment variables"
-                    accent: true
                 }
 
                 SummaryCard {
@@ -280,13 +396,14 @@ Item {
             }
 
             RowLayout {
+                visible: root.configReadable
                 Layout.fillWidth: true
                 spacing: 10
                 Text {
                     text: "WINDOW FEEL"
-                    color: theme.alpha(theme.textSecondary, 0.66)
-                    font.family: "Inter"
-                    font.pixelSize: 10
+                    color: theme.textMuted
+                    font.family: theme.fontUi
+                    font.pixelSize: theme.fontMeta
                     font.weight: Font.DemiBold
                     font.letterSpacing: 1.0
                 }
@@ -298,10 +415,11 @@ Item {
             }
 
             GlassPanel {
+                visible: root.configReadable
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.width < 640 ? 246 : 112
                 darkMode: root.darkMode
-                cornerRadius: 15
+                cornerRadius: theme.radiusCard
                 elevated: false
 
                 GridLayout {
@@ -314,25 +432,25 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 3
-                        Text { text: "BLUR"; color: theme.alpha(theme.textSecondary, 0.64); font.family: "Inter"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 0.8 }
-                        Text { text: root.blurEnabled ? "Enabled" : "Disabled"; color: root.blurEnabled ? theme.accent : theme.textPrimary; font.family: "Inter"; font.pixelSize: 18; font.weight: Font.DemiBold }
-                        Text { text: "Backdrop blur state"; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 10 }
+                        Text { text: "BLUR"; color: theme.textMuted; font.family: theme.fontUi; font.pixelSize: theme.fontMeta; font.weight: Font.DemiBold; font.letterSpacing: 0.8 }
+                        Text { text: root.blurEnabled ? "Enabled" : "Disabled"; color: root.blurEnabled ? theme.accent : theme.textPrimary; font.family: theme.fontUi; font.pixelSize: 18; font.weight: Font.DemiBold }
+                        Text { text: "Backdrop blur state"; color: theme.textMuted; font.family: theme.fontUi; font.pixelSize: theme.fontMeta }
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 3
-                        Text { text: "ROUNDING"; color: theme.alpha(theme.textSecondary, 0.64); font.family: "Inter"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 0.8 }
-                        Text { text: root.rounding + " px"; color: theme.textPrimary; font.family: "Inter"; font.pixelSize: 18; font.weight: Font.DemiBold }
-                        Text { text: "Window corner radius"; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 10 }
+                        Text { text: "ROUNDING"; color: theme.textMuted; font.family: theme.fontUi; font.pixelSize: theme.fontMeta; font.weight: Font.DemiBold; font.letterSpacing: 0.8 }
+                        Text { text: root.rounding + " px"; color: theme.textPrimary; font.family: theme.fontUi; font.pixelSize: 18; font.weight: Font.DemiBold }
+                        Text { text: "Window corner radius"; color: theme.textMuted; font.family: theme.fontUi; font.pixelSize: theme.fontMeta }
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 3
-                        Text { text: "INACTIVE OPACITY"; color: theme.alpha(theme.textSecondary, 0.64); font.family: "Inter"; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 0.8 }
-                        Text { text: Number(root.inactiveOpacity).toFixed(2); color: theme.textPrimary; font.family: "Inter"; font.pixelSize: 18; font.weight: Font.DemiBold }
-                        Text { text: "Unfocused window opacity"; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 10 }
+                        Text { text: "INACTIVE OPACITY"; color: theme.textMuted; font.family: theme.fontUi; font.pixelSize: theme.fontMeta; font.weight: Font.DemiBold; font.letterSpacing: 0.8 }
+                        Text { text: Number(root.inactiveOpacity).toFixed(2); color: theme.textPrimary; font.family: theme.fontUi; font.pixelSize: 18; font.weight: Font.DemiBold }
+                        Text { text: "Unfocused window opacity"; color: theme.textMuted; font.family: theme.fontUi; font.pixelSize: theme.fontMeta }
                     }
                 }
             }

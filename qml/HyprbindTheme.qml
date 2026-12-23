@@ -39,81 +39,130 @@ QtObject {
         return "document"
     }
 
+    function parseCssColor(value) {
+        const raw = String(value || "").trim()
+        if (!raw.length)
+            return "transparent"
+        const rgba = raw.match(/^rgba?\(\s*([0-9a-fA-F]{6,8})\s*\)$/i)
+        if (rgba) {
+            const hex = rgba[1]
+            const r = parseInt(hex.slice(0, 2), 16) / 255
+            const g = parseInt(hex.slice(2, 4), 16) / 255
+            const b = parseInt(hex.slice(4, 6), 16) / 255
+            const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1
+            return Qt.rgba(r, g, b, a)
+        }
+        if (/^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(raw)) {
+            const hex = raw.charAt(0) === "#" ? raw.slice(1) : raw
+            const r = parseInt(hex.slice(0, 2), 16) / 255
+            const g = parseInt(hex.slice(2, 4), 16) / 255
+            const b = parseInt(hex.slice(4, 6), 16) / 255
+            const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1
+            return Qt.rgba(r, g, b, a)
+        }
+        return raw
+    }
+
     readonly property color background: darkMode ? "#101416" : "#eef3f5"
-    readonly property color surface: darkMode ? "#1a2023" : "#f8fafb"
-    readonly property color surfaceHigh: darkMode ? "#252d31" : "#ffffff"
+    readonly property color surface: darkMode ? "#161c1f" : "#f4f7f9"
+    readonly property color surfaceHigh: darkMode ? "#1d2529" : "#ffffff"
     readonly property color foreground: darkMode ? "#eef2f3" : "#182328"
-    readonly property color muted: darkMode ? "#bec6ca" : "#5b6a72"
+    readonly property color muted: darkMode ? "#9fb0b8" : "#506068"
     readonly property color accent: darkMode ? "#37d5e9" : "#168fa3"
 
     readonly property color textPrimary: foreground
-    readonly property color textSecondary: alpha(muted, darkMode ? 0.78 : 0.90)
+    readonly property color textSecondary: muted
+    readonly property color textMuted: muted
 
-    readonly property color familyShell: darkMode
-        ? mix(surfaceHigh, background, 0.54)
-        : mix(surfaceHigh, background, 0.12)
-    readonly property color shellFill: alpha(familyShell, darkMode ? 0.62 : 0.985)
-    readonly property color shellRim: alpha(foreground, darkMode ? 0.095 : 0.12)
-    readonly property color shellTopSpecular: darkMode
-        ? alpha(foreground, 0.034)
-        : alpha(surfaceHigh, 0.70)
+    readonly property color surfaceShell: darkMode ? alpha("#101416", 0.80) : alpha("#eef3f5", 0.88)
+    readonly property color surfacePanel: darkMode ? alpha("#161c1f", 0.88) : alpha("#f4f7f9", 0.94)
+    readonly property color surfaceCard: darkMode ? alpha("#1d2529", 0.92) : alpha("#ffffff", 0.96)
+    readonly property color surfaceOverlay: darkMode ? alpha("#1f272b", 0.96) : alpha("#ffffff", 0.98)
+    readonly property color hairline: darkMode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(16 / 255, 20 / 255, 22 / 255, 0.08)
+
+    readonly property color error: darkMode ? "#f2a8a4" : "#a83834"
+    readonly property color errorFill: alpha(error, 0.14)
+    readonly property color errorBorder: alpha(error, 0.35)
+    readonly property color warning: darkMode ? "#ecc47d" : "#946016"
+    readonly property color warningFill: alpha(warning, 0.14)
+    readonly property color warningBorder: alpha(warning, 0.35)
+    readonly property color success: darkMode ? "#94d6ab" : "#266e42"
+    readonly property color successFill: alpha(success, 0.14)
+    readonly property color successBorder: alpha(success, 0.35)
+    readonly property color focusRing: accent
+    readonly property int focusRingWidth: 2
+    readonly property int focusRingOffset: 2
+
+    readonly property string fontUi: "Inter"
+    readonly property string fontCode: "monospace"
+    readonly property int fontPageTitle: 20
+    readonly property int fontSection: 13
+    readonly property int fontBody: 13
+    readonly property int fontLabel: 12
+    readonly property int fontMeta: 11
+    readonly property int fontWeightPageTitle: Font.DemiBold
+    readonly property int fontWeightSection: Font.DemiBold
+    readonly property int fontWeightBody: Font.Normal
+    readonly property int fontWeightLabel: Font.Medium
+    readonly property int fontWeightMeta: Font.Normal
+
+    readonly property int space1: 4
+    readonly property int space2: 8
+    readonly property int space3: 12
+    readonly property int space4: 16
+    readonly property int space5: 20
+    readonly property int space6: 24
+
+    readonly property int radiusChip: 8
+    readonly property int radiusControl: 10
+    readonly property int radiusCard: 12
+    readonly property int radiusPanel: 14
+    readonly property int radiusDialog: 14
+    readonly property int radiusShellFloating: 12
+    readonly property int radiusShellTiled: 0
+
+    readonly property int heightNavItem: 34
+    readonly property int heightControl: 34
+    readonly property int heightControlCompact: 30
+    readonly property int heightSearch: 38
+    readonly property int heightTopBar: 48
+    readonly property int heightStatusBar: 40
+
+    readonly property color familyShell: surfaceShell
+    readonly property color shellFill: surfaceShell
+    readonly property color shellRim: hairline
+    readonly property color shellTopSpecular: darkMode ? alpha(foreground, 0.034) : alpha(surfaceHigh, 0.70)
     readonly property color shellAccentWash: darkMode ? alpha(accent, 0.018) : "transparent"
     readonly property color shellBottomShade: darkMode ? alpha(accent, 0.028) : "transparent"
-    readonly property color shellInnerLine: darkMode
-        ? alpha(foreground, 0.052)
-        : alpha(surfaceHigh, 0.76)
+    readonly property color shellInnerLine: hairline
 
-    readonly property color toolbarFill: darkMode
-        ? alpha(mix(surfaceHigh, background, 0.44), 0.30)
-        : alpha(mix(surfaceHigh, background, 0.08), 0.96)
-    readonly property color sidebarFill: darkMode
-        ? alpha(mix(surfaceHigh, background, 0.55), 0.42)
-        : alpha(mix(surfaceHigh, background, 0.14), 0.97)
-    readonly property color contentFill: darkMode
-        ? alpha(mix(surface, background, 0.62), 0.18)
-        : alpha(mix(surface, background, 0.10), 0.95)
-    readonly property color raisedFill: darkMode
-        ? alpha(mix(surfaceHigh, background, 0.58), 0.40)
-        : alpha(mix(surfaceHigh, background, 0.06), 0.985)
-    readonly property color quietRim: alpha(foreground, darkMode ? 0.065 : 0.095)
-    readonly property color divider: alpha(foreground, darkMode ? 0.036 : 0.065)
+    readonly property color toolbarFill: surfacePanel
+    readonly property color sidebarFill: surfacePanel
+    readonly property color contentFill: surfacePanel
+    readonly property color raisedFill: surfaceCard
+    readonly property color quietRim: hairline
+    readonly property color divider: hairline
 
-    readonly property color controlFill: darkMode
-        ? alpha(mix(surfaceHigh, background, 0.60), 0.42)
-        : alpha(mix(surfaceHigh, background, 0.06), 0.94)
-    readonly property color controlHover: darkMode
-        ? alpha(mix(surfaceHigh, accent, 0.08), 0.50)
-        : alpha(mix(surfaceHigh, accent, 0.045), 0.98)
-    readonly property color controlPressed: darkMode
-        ? alpha(mix(surfaceHigh, accent, 0.12), 0.56)
-        : alpha(mix(surfaceHigh, accent, 0.065), 1.0)
-    readonly property color controlRim: alpha(foreground, darkMode ? 0.055 : 0.085)
-    readonly property color controlRimActive: alpha(accent, darkMode ? 0.14 : 0.24)
-    readonly property color controlInnerRim: alpha(foreground, darkMode ? 0.025 : 0.038)
+    readonly property color controlFill: surfaceCard
+    readonly property color controlHover: darkMode ? mix(surfaceCard, accent, 0.08) : mix(surfaceCard, accent, 0.045)
+    readonly property color controlPressed: darkMode ? mix(surfaceCard, accent, 0.12) : mix(surfaceCard, accent, 0.065)
+    readonly property color controlRim: hairline
+    readonly property color controlRimActive: alpha(accent, darkMode ? 0.28 : 0.32)
+    readonly property color controlInnerRim: hairline
 
-    readonly property color searchFill: darkMode
-        ? alpha(mix(surfaceHigh, background, 0.62), 0.42)
-        : alpha(mix(surfaceHigh, background, 0.04), 0.96)
+    readonly property color searchFill: surfaceCard
     readonly property color searchFocusedFill: searchFill
-    readonly property color searchRim: alpha(foreground, darkMode ? 0.055 : 0.09)
-    readonly property color searchFocusRim: alpha(foreground, darkMode ? 0.12 : 0.15)
-    readonly property color searchSpecular: darkMode
-        ? alpha(foreground, 0.026)
-        : alpha(surfaceHigh, 0.66)
+    readonly property color searchRim: hairline
+    readonly property color searchFocusRim: alpha(accent, 0.55)
+    readonly property color searchSpecular: darkMode ? alpha(foreground, 0.026) : alpha(surfaceHigh, 0.66)
     readonly property color searchSpecularFocus: searchSpecular
 
-    readonly property color hoverFill: darkMode
-        ? alpha(foreground, 0.028)
-        : alpha(foreground, 0.048)
-    readonly property color selectedFill: darkMode
-        ? alpha(mix(surfaceHigh, accent, 0.10), 0.54)
-        : alpha(mix(surfaceHigh, accent, 0.060), 0.96)
-    readonly property color selectedRim: alpha(accent, darkMode ? 0.10 : 0.16)
-    readonly property color selectedSpecular: darkMode
-        ? alpha(foreground, 0.028)
-        : alpha(surfaceHigh, 0.56)
+    readonly property color hoverFill: darkMode ? alpha(foreground, 0.06) : alpha(foreground, 0.048)
+    readonly property color selectedFill: darkMode ? alpha(accent, 0.14) : alpha(accent, 0.10)
+    readonly property color selectedRim: alpha(accent, darkMode ? 0.28 : 0.24)
+    readonly property color selectedSpecular: hairline
 
-    readonly property color danger: darkMode ? "#dca3a0" : "#9c3f3b"
-    readonly property color dangerFill: alpha(danger, darkMode ? 0.055 : 0.065)
-    readonly property color dangerRim: alpha(danger, darkMode ? 0.14 : 0.18)
+    readonly property color danger: error
+    readonly property color dangerFill: errorFill
+    readonly property color dangerRim: errorBorder
 }

@@ -5,12 +5,24 @@ GlassPanel {
 
     property bool healthy: true
     property string message: "Ready."
+    property string tone: "info"
+    property bool sticky: false
+
+    signal dismissed()
 
     HyprbindTheme { id: theme; darkMode: root.darkMode }
 
-    height: 50
-    cornerRadius: 11
+    height: theme.heightStatusBar
+    cornerRadius: theme.radiusCard
     elevated: false
+    color: root.tone === "error" ? theme.errorFill
+        : root.tone === "warning" ? theme.warningFill
+        : root.tone === "success" ? theme.successFill
+        : theme.surfaceCard
+    border.color: root.tone === "error" ? theme.errorBorder
+        : root.tone === "warning" ? theme.warningBorder
+        : root.tone === "success" ? theme.successBorder
+        : theme.hairline
 
     UiIcon {
         anchors.left: parent.left
@@ -19,21 +31,42 @@ GlassPanel {
         width: 18
         height: 18
         name: "info"
-        iconColor: root.healthy
-            ? theme.alpha(theme.textPrimary, 0.78)
-            : (root.darkMode ? "#e3aaa7" : "#ad4c49")
+        darkMode: root.darkMode
+        iconColor: root.tone === "error" ? theme.error
+            : root.tone === "warning" ? theme.warning
+            : root.tone === "success" ? theme.success
+            : (root.healthy ? theme.textPrimary : theme.error)
     }
 
     Text {
         anchors.left: parent.left
         anchors.leftMargin: 45
         anchors.right: parent.right
-        anchors.rightMargin: 16
+        anchors.rightMargin: root.sticky ? 36 : 16
         anchors.verticalCenter: parent.verticalCenter
         text: root.message
-        color: theme.alpha(theme.textSecondary, 0.90)
-        font.family: "Inter"
-        font.pixelSize: 11
+        color: theme.textMuted
+        font.family: theme.fontUi
+        font.pixelSize: theme.fontMeta
         elide: Text.ElideRight
+    }
+
+    Text {
+        visible: root.sticky
+        anchors.right: parent.right
+        anchors.rightMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        text: "Dismiss"
+        color: theme.accent
+        font.family: theme.fontUi
+        font.pixelSize: theme.fontMeta
+        font.weight: Font.Medium
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.sticky
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.dismissed()
     }
 }

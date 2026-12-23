@@ -39,6 +39,10 @@ fn main() {
                 "qml/DispatcherPicker.qml",
                 "qml/CurveEditor.qml",
                 "qml/AnimationDurationSlider.qml",
+                "qml/UiToolTip.qml",
+                "qml/BaseDialog.qml",
+                "qml/ConfirmDialog.qml",
+                "qml/CommandPalette.qml",
             ])
             .depend("QtQuick")
             .depend("QtQuick.Controls")

@@ -5,6 +5,7 @@ Rectangle {
     id: root
 
     property bool darkMode: true
+    property bool developerMode: false
     property string currentPage: "Overview"
     readonly property bool compact: width < 110
     signal pageSelected(string page)
@@ -24,12 +25,12 @@ Rectangle {
         id: navSearch
         visible: !root.compact
         anchors.top: parent.top
-        anchors.topMargin: 14
+        anchors.topMargin: 12
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        implicitHeight: 39
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        implicitHeight: theme.heightSearch
         placeholderText: "Search settings..."
         leftPadding: 38
         darkMode: root.darkMode
@@ -38,32 +39,33 @@ Rectangle {
             width: 17
             height: 17
             name: "search"
+            darkMode: root.darkMode
             anchors.left: parent.left
             anchors.leftMargin: 13
             anchors.verticalCenter: parent.verticalCenter
-            iconColor: theme.textSecondary
+            iconColor: theme.textMuted
         }
 
         Text {
-            visible: root.width >= 240
+            visible: root.width >= 224
             text: "Ctrl K"
             anchors.right: parent.right
             anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            color: theme.alpha(theme.textSecondary, 0.62)
-            font.family: "Inter"
-            font.pixelSize: 10
+            color: theme.textMuted
+            font.family: theme.fontCode
+            font.pixelSize: theme.fontMeta
         }
     }
 
     Flickable {
         id: navFlick
         anchors.top: root.compact ? parent.top : navSearch.bottom
-        anchors.topMargin: root.compact ? 9 : 10
+        anchors.topMargin: root.compact ? 8 : 8
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 9
+        anchors.bottomMargin: 8
         clip: true
         contentHeight: navColumn.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
@@ -72,7 +74,7 @@ Rectangle {
         Column {
             id: navColumn
             width: navFlick.width
-            spacing: root.compact ? 2 : 3
+            spacing: root.compact ? 2 : 2
 
             Repeater {
                 model: [
@@ -112,9 +114,9 @@ Rectangle {
                     id: groupColumn
                     width: navColumn.width
                     property var groupData: modelData
-                    spacing: root.compact ? 2 : 3
+                    spacing: root.compact ? 2 : 2
 
-                    Item { width: 1; height: index === 0 ? 2 : (root.compact ? 7 : 9) }
+                    Item { width: 1; height: index === 0 ? 2 : (root.compact ? 6 : 6) }
 
                     Rectangle {
                         visible: root.compact && index > 0
@@ -127,13 +129,13 @@ Rectangle {
                     Text {
                         visible: !root.compact
                         text: groupColumn.groupData.title
-                        color: theme.alpha(theme.textSecondary, 0.66)
-                        font.family: "Inter"
-                        font.pixelSize: 10
+                        color: theme.textMuted
+                        font.family: theme.fontUi
+                        font.pixelSize: theme.fontMeta
                         font.weight: Font.DemiBold
                         font.letterSpacing: 1.15
                         leftPadding: 20
-                        height: visible ? 22 : 0
+                        height: visible ? 18 : 0
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -148,7 +150,8 @@ Rectangle {
                             darkMode: root.darkMode
                             compact: root.compact
                             selected: root.currentPage === itemData.name
-                            visible: root.compact || !navSearch.text || itemData.name.toLowerCase().indexOf(navSearch.text.toLowerCase()) >= 0
+                            visible: (itemData.name !== "Developer tools" || root.developerMode)
+                                && (root.compact || !navSearch.text || itemData.name.toLowerCase().indexOf(navSearch.text.toLowerCase()) >= 0)
                             height: visible ? implicitHeight : 0
                             onClicked: {
                                 if (root.currentPage !== itemData.name)

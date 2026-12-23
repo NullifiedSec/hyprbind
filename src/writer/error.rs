@@ -56,7 +56,7 @@ pub(crate) fn write_config_atomic(path: &Path, contents: &str) -> Result<(), Wri
     crate::backup::snapshot_before_write(path)
         .map_err(|e| WriteError::Invalid(format!("backup failed: {e}")))?;
 
-    let tmp = path.with_extension("lua.hyprbinds.tmp");
+    let tmp = path.with_extension("hyprbinds.tmp");
     std::fs::write(&tmp, contents)?;
     std::fs::rename(&tmp, path)?;
     Ok(())
