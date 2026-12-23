@@ -91,7 +91,10 @@ impl qobject::SubmapsBridge {
             return action_error(format!("Submap `{id}` is no longer present."));
         };
         match crate::writer::delete_submap(submap) {
-            Ok(result) => action_ok(format!("Deleted submap {} from {}", submap.name, result.path)),
+            Ok(result) => action_ok(format!(
+                "Deleted submap {} from {}",
+                submap.name, result.path
+            )),
             Err(error) => action_error(error.to_string()),
         }
     }

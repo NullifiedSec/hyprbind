@@ -10,11 +10,11 @@ use std::path::Path;
 
 use crate::bind::Keybind;
 use crate::keys::lua_string_literal;
-use crate::writer::error::{ok_result, write_config_atomic, WriteError, WriteMode, WriteResult};
+use crate::writer::error::{WriteError, WriteMode, WriteResult, ok_result, write_config_atomic};
 use crate::writer::locate::{find_bind_call_span, statement_cut_range};
 use crate::writer::lua_text::{format_action, format_keys, format_opts};
 use crate::writer::section::{
-    append_into_section, insert_into_managed_section, MANAGED_BINDS_BEGIN, MANAGED_BINDS_END,
+    MANAGED_BINDS_BEGIN, MANAGED_BINDS_END, append_into_section, insert_into_managed_section,
 };
 
 pub fn save_bind(
@@ -129,11 +129,8 @@ pub fn add_bind(
             WriteMode::Appended,
         )
     } else {
-        let updated = crate::writer::submaps::insert_bind_into_managed_submap(
-            &source,
-            submap,
-            &line,
-        )?;
+        let updated =
+            crate::writer::submaps::insert_bind_into_managed_submap(&source, submap, &line)?;
         write_config_atomic(config_path, &updated)?;
         Ok(ok_result(
             config_path.display().to_string(),
@@ -186,7 +183,9 @@ fn materialize_override(
     let comment = format!(
         "-- override for {} (was {}:{})",
         bind.keys,
-        path.file_name().and_then(|n| n.to_str()).unwrap_or("config"),
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("config"),
         bind.source_line
     );
     let block = format!("{comment}\n{line}");
@@ -218,7 +217,9 @@ fn materialize_unbind(path: &Path, bind: &Keybind) -> Result<WriteResult, WriteE
     let line = format!("hl.unbind({})", lua_string_literal(&bind.keys));
     let comment = format!(
         "-- unbound by hyprbinds (was {}:{})",
-        path.file_name().and_then(|n| n.to_str()).unwrap_or("config"),
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("config"),
         bind.source_line
     );
     let block = format!("{comment}\n{line}");

@@ -60,9 +60,8 @@ pub fn restore_last_good(path: &Path) -> Result<PathBuf, BackupError> {
     if !path.is_file() && !sidecar_backup(path).is_file() {
         // allow restore even if current missing, if bak exists
     }
-    let source = newest_backup(path).ok_or_else(|| {
-        BackupError::NoBackup(path.display().to_string())
-    })?;
+    let source =
+        newest_backup(path).ok_or_else(|| BackupError::NoBackup(path.display().to_string()))?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -78,6 +77,141 @@ pub fn restore_last_good(path: &Path) -> Result<PathBuf, BackupError> {
 
 pub fn has_backup(path: &Path) -> bool {
     newest_backup(path).is_some()
+}
+
+/// Lua files that belong to a Hyprland entry config, including `require()` modules.
+pub fn related_lua_files(entry: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    push_unique(&mut files, entry.to_path_buf());
+
+    if let Ok(collection) = crate::config::load_binds(Some(entry.to_path_buf())) {
+        for path in collection.files {
+            push_unique(&mut files, path);
+        }
+    }
+
+    if let Some(dir) = entry.parent() {
+        collect_lua_tree(dir, &mut files);
+    }
+    files
+}
+
+/// True when the entry file or any related Lua module has a snapshot.
+pub fn has_config_backup(entry: &Path) -> bool {
+    related_lua_files(entry)
+        .iter()
+        .any(|path| has_backup(path) || sidecar_backup(path).is_file())
+}
+
+/// Age label for the newest snapshot among the entry file and its modules.
+pub fn config_backup_age_label(entry: &Path) -> Option<String> {
+    let mut newest: Option<(SystemTime, PathBuf)> = None;
+    for path in related_lua_files(entry) {
+        if let Some(bak) = newest_backup(&path)
+            && let Ok(mtime) = bak.metadata().and_then(|m| m.modified())
+        {
+            match &newest {
+                Some((current, _)) if *current >= mtime => {}
+                _ => newest = Some((mtime, path)),
+            }
+        }
+    }
+    newest.and_then(|(_, path)| backup_age_label(&path))
+}
+
+#[derive(Debug, Clone)]
+pub struct RestoreReport {
+    pub restored: Vec<(PathBuf, PathBuf)>,
+}
+
+impl RestoreReport {
+    pub fn summary(&self) -> String {
+        match self.restored.as_slice() {
+            [] => "No snapshots restored.".into(),
+            [(path, source)] => format!("Restored {} from {}", path.display(), source.display()),
+            many => {
+                let names = many
+                    .iter()
+                    .map(|(path, _)| {
+                        path.file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("config.lua")
+                            .to_string()
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!("Restored {} file(s): {names}", many.len())
+            }
+        }
+    }
+}
+
+/// Restore the entry config and every related `require()` module that has a snapshot.
+pub fn restore_config_tree(entry: &Path) -> Result<RestoreReport, BackupError> {
+    let mut restored = Vec::new();
+    let mut last_missing = None;
+    for path in related_lua_files(entry) {
+        if !has_backup(&path) && !sidecar_backup(&path).is_file() {
+            continue;
+        }
+        match restore_last_good(&path) {
+            Ok(source) => restored.push((path, source)),
+            Err(BackupError::NoBackup(name)) => last_missing = Some(name),
+            Err(err) => return Err(err),
+        }
+    }
+    if restored.is_empty() {
+        return Err(BackupError::NoBackup(
+            last_missing.unwrap_or_else(|| entry.display().to_string()),
+        ));
+    }
+    Ok(RestoreReport { restored })
+}
+
+fn push_unique(files: &mut Vec<PathBuf>, path: PathBuf) {
+    if !files.iter().any(|existing| existing == &path) {
+        files.push(path);
+    }
+}
+
+fn collect_lua_tree(dir: &Path, files: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for ent in entries.flatten() {
+        let path = ent.path();
+        if path.is_dir() {
+            collect_lua_tree(&path, files);
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if name.ends_with(".lua") && !name.ends_with(".hyprbinds.bak") {
+            push_unique(files, path);
+        } else if let Some(original) = name.strip_suffix(".hyprbinds.bak")
+            && original.ends_with(".lua")
+        {
+            push_unique(files, dir.join(original));
+        }
+    }
+}
+
+fn backup_age_label_for(bak: &Path) -> Option<String> {
+    let meta = bak.metadata().ok()?;
+    let mtime = meta.modified().ok()?;
+    let age = SystemTime::now().duration_since(mtime).ok()?;
+    let secs = age.as_secs();
+    let label = if secs < 60 {
+        format!("{secs}s ago")
+    } else if secs < 3600 {
+        format!("{}m ago", secs / 60)
+    } else if secs < 86400 {
+        format!("{}h ago", secs / 3600)
+    } else {
+        format!("{}d ago", secs / 86400)
+    };
+    Some(format!("{} ({label})", bak.display()))
 }
 
 pub fn newest_backup(path: &Path) -> Option<PathBuf> {
@@ -119,20 +253,7 @@ pub fn newest_backup(path: &Path) -> Option<PathBuf> {
 
 pub fn backup_age_label(path: &Path) -> Option<String> {
     let bak = newest_backup(path)?;
-    let meta = bak.metadata().ok()?;
-    let mtime = meta.modified().ok()?;
-    let age = SystemTime::now().duration_since(mtime).ok()?;
-    let secs = age.as_secs();
-    let label = if secs < 60 {
-        format!("{secs}s ago")
-    } else if secs < 3600 {
-        format!("{}m ago", secs / 60)
-    } else if secs < 86400 {
-        format!("{}h ago", secs / 3600)
-    } else {
-        format!("{}d ago", secs / 86400)
-    };
-    Some(format!("{} ({label})", bak.display()))
+    backup_age_label_for(&bak)
 }
 
 fn timestamp_slug() -> String {
@@ -177,4 +298,105 @@ fn prune_old_backups(dir: &Path, stem: &str, keep: usize) -> Result<(), BackupEr
         let _ = fs::remove_file(p);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::tests::write_multifile_fixture;
+    use std::collections::BTreeMap;
+    use std::fs;
+
+    fn cleanup_sidecars(paths: &[&Path]) {
+        for path in paths {
+            let _ = fs::remove_file(sidecar_backup(path));
+            let mut pre = path.as_os_str().to_owned();
+            pre.push(".hyprbinds.prerestore");
+            let _ = fs::remove_file(PathBuf::from(pre));
+        }
+    }
+
+    #[test]
+    fn round_trip_edit_write_backup_restore_covers_required_modules() {
+        let fixture = write_multifile_fixture();
+        let original_entry = fs::read_to_string(&fixture.entry).unwrap();
+        let original_binds = fs::read_to_string(&fixture.binds).unwrap();
+        let original_monitors = fs::read_to_string(&fixture.monitors).unwrap();
+
+        let mut collection =
+            crate::config::load_binds(Some(fixture.entry.clone())).expect("collect fixture");
+        collection.finalize();
+
+        let bind = collection
+            .binds
+            .iter()
+            .find(|b| b.source_file == fixture.binds.display().to_string())
+            .cloned()
+            .expect("module bind");
+        crate::writer::save_bind(
+            &bind,
+            "Close window",
+            "SUPER + W",
+            "hl.dsp.window.close()",
+            false,
+        )
+        .expect("save bind in required module");
+
+        let mut monitor = collection.monitors[0].clone();
+        monitor
+            .fields
+            .insert("scale".into(), serde_json::json!(1.25));
+        crate::writer::save_monitor(&monitor, &monitor.fields).expect("save monitor in module");
+
+        let edited_binds = fs::read_to_string(&fixture.binds).unwrap();
+        let edited_monitors = fs::read_to_string(&fixture.monitors).unwrap();
+        assert_ne!(edited_binds, original_binds);
+        assert_ne!(edited_monitors, original_monitors);
+        assert!(sidecar_backup(&fixture.binds).is_file());
+        assert!(sidecar_backup(&fixture.monitors).is_file());
+        assert!(has_config_backup(&fixture.entry));
+
+        let report = restore_config_tree(&fixture.entry).expect("restore tree");
+        assert!(
+            report.restored.len() >= 2,
+            "expected module snapshots to restore, got {:?}",
+            report.restored
+        );
+        assert_eq!(fs::read_to_string(&fixture.binds).unwrap(), original_binds);
+        assert_eq!(
+            fs::read_to_string(&fixture.monitors).unwrap(),
+            original_monitors
+        );
+        assert_eq!(fs::read_to_string(&fixture.entry).unwrap(), original_entry);
+
+        cleanup_sidecars(&[&fixture.entry, &fixture.binds, &fixture.monitors]);
+    }
+
+    #[test]
+    fn restore_tree_errors_when_no_snapshots_exist() {
+        let fixture = write_multifile_fixture();
+        let err = restore_config_tree(&fixture.entry).unwrap_err();
+        match err {
+            BackupError::NoBackup(_) => {}
+            other => panic!("expected NoBackup, got {other}"),
+        }
+    }
+
+    #[test]
+    fn save_monitor_fails_when_source_is_missing() {
+        let item = crate::spec::SpecItem {
+            name: String::new(),
+            fields: BTreeMap::new(),
+            source_file: "/tmp/hyprbinds-collect-missing.lua".into(),
+            source_line: 390,
+            id: 0,
+            display_name: String::new(),
+        };
+        let err = crate::writer::save_monitor(&item, &item.fields).unwrap_err();
+        let message = err.to_string();
+        assert!(
+            message.contains("source file missing") || message.contains("no fields"),
+            "{message}"
+        );
+    }
 }

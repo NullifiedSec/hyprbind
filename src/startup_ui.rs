@@ -106,20 +106,14 @@ pub fn build_startup_page(
                 status("Load a config first.".into());
                 return;
             };
-            show_startup_dialog(
-                &parent,
-                existing,
-                path,
-                Rc::clone(&realtime),
-                {
-                    let reload = Rc::clone(&reload);
-                    let status = Rc::clone(&status);
-                    move |msg| {
-                        status(msg);
-                        reload();
-                    }
-                },
-            );
+            show_startup_dialog(&parent, existing, path, Rc::clone(&realtime), {
+                let reload = Rc::clone(&reload);
+                let status = Rc::clone(&status);
+                move |msg| {
+                    status(msg);
+                    reload();
+                }
+            });
             let _ = &list;
         })
     };
@@ -317,7 +311,10 @@ fn show_startup_dialog<F>(
         .build();
     let when_dd = DropDown::from_strings(WHEN_LABELS);
     when_dd.set_selected(index_from_when(
-        existing.as_ref().map(|e| e.when.as_str()).unwrap_or("start"),
+        existing
+            .as_ref()
+            .map(|e| e.when.as_str())
+            .unwrap_or("start"),
     ));
 
     let hint = Label::builder()
@@ -401,12 +398,7 @@ fn show_startup_dialog<F>(
     });
 
     if !is_new {
-        crate::extra_ui::wire_dialog_autosave(
-            &realtime,
-            &try_save,
-            &[&cmd_entry, &ws_entry],
-            &[],
-        );
+        crate::extra_ui::wire_dialog_autosave(&realtime, &try_save, &[&cmd_entry, &ws_entry], &[]);
     }
 
     editor.present();

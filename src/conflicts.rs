@@ -70,10 +70,7 @@ pub fn normalize_conflict_keys(raw: &str) -> String {
         return String::new();
     }
     let key = parts.pop().unwrap_or("").to_string();
-    let mut mods: Vec<String> = parts
-        .into_iter()
-        .map(|p| p.to_ascii_uppercase())
-        .collect();
+    let mut mods: Vec<String> = parts.into_iter().map(|p| p.to_ascii_uppercase()).collect();
     mods.sort();
     mods.dedup();
     if mods.is_empty() {

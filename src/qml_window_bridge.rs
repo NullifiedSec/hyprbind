@@ -38,11 +38,15 @@ impl qobject::WindowControlBridge {
         let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         let combined = format!("{stdout}\n{stderr}").to_ascii_lowercase();
-        if output.status.success()
-            && !combined.contains("error")
-            && !combined.contains("failed")
-        {
-            response(true, if stdout.is_empty() { "ok".into() } else { stdout })
+        if output.status.success() && !combined.contains("error") && !combined.contains("failed") {
+            response(
+                true,
+                if stdout.is_empty() {
+                    "ok".into()
+                } else {
+                    stdout
+                },
+            )
         } else {
             response(
                 false,

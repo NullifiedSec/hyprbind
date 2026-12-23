@@ -1,4 +1,4 @@
-name: QML Migration Check
+name: CI
 
 on:
   pull_request:
@@ -14,7 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -38,10 +38,46 @@ jobs:
             qml6-module-qtquick \
             qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts \
-            lua5.4
+            lua5.4 \
+            lua5.4-dev
+          sudo ln -sf /usr/bin/lua5.4 /usr/local/bin/lua || true
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked
+
+      - name: QML lint
+        run: |
+          QMLLINT=""
+          if command -v qmllint >/dev/null 2>&1; then
+            QMLLINT="$(command -v qmllint)"
+          elif [ -x /usr/lib/qt6/libexec/qmllint ]; then
+            QMLLINT=/usr/lib/qt6/libexec/qmllint
+          elif [ -x /usr/lib/qt6/bin/qmllint ]; then
+            QMLLINT=/usr/lib/qt6/bin/qmllint
+          fi
+          if [ -z "$QMLLINT" ]; then
+            echo "qmllint is not available; skipping QML lint"
+            exit 0
+          fi
+          echo "Using $QMLLINT"
+          set +e
+          "$QMLLINT" qml/*.qml > qmllint.log 2>&1
+          status=$?
+          set -e
+          cat qmllint.log
+          if grep -q '^Error:' qmllint.log; then
+            echo "qmllint reported QML errors"
+            exit 1
+          fi
+          echo "qmllint finished with status $status (warnings are currently non-fatal)"
 
       - name: Test
         run: cargo test --locked

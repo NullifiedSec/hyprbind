@@ -1,6 +1,6 @@
 //! Merged `hl.config` view helpers (MVP sections).
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 /// Keys shown/edited in the Config settings tab.
 pub const MVP_SECTIONS: &[&str] = &[

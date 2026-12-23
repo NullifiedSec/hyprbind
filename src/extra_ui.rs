@@ -2,9 +2,7 @@
 
 use crate::bind::BindCollection;
 use crate::clients;
-use crate::curve_editor::{
-    self, BezierEditor, BezierPoints, SpringEditor, SpringParams,
-};
+use crate::curve_editor::{self, BezierEditor, BezierPoints, SpringEditor, SpringParams};
 use crate::debounce::Debouncer;
 use crate::dialog;
 use crate::settings_config;
@@ -17,7 +15,7 @@ use gtk4::{
     Box as GtkBox, Button, CheckButton, DropDown, Entry, Label, ListBox, ListBoxRow, Orientation,
     PolicyType, ScrolledWindow, StringList, Window,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -454,7 +452,10 @@ fn layer_row(rule: &WindowRule) -> ListBoxRow {
     let col = dialog::list_row_column();
     col.append(&dialog::row_title(&rule.display_name));
     col.append(&dialog::row_sub(&format!("match  {}", rule.match_label())));
-    col.append(&dialog::row_body(&format!("effects  {}", rule.effects_label())));
+    col.append(&dialog::row_body(&format!(
+        "effects  {}",
+        rule.effects_label()
+    )));
     if !rule.source_file.is_empty() {
         col.append(&dialog::row_meta(&rule.source_label()));
     }
@@ -538,7 +539,12 @@ fn show_workspace_rule_dialog<F>(
         .build();
     let default_cb = CheckButton::builder()
         .label("Default on monitor")
-        .active(existing.as_ref().and_then(|i| i.get_bool("default")).unwrap_or(false))
+        .active(
+            existing
+                .as_ref()
+                .and_then(|i| i.get_bool("default"))
+                .unwrap_or(false),
+        )
         .build();
     let persistent_cb = CheckButton::builder()
         .label("Persistent")
@@ -598,7 +604,12 @@ fn show_workspace_rule_dialog<F>(
             .orientation(Orientation::Vertical)
             .spacing(4)
             .build();
-        b.append(&Label::builder().label("Monitor").halign(gtk4::Align::Start).build());
+        b.append(
+            &Label::builder()
+                .label("Monitor")
+                .halign(gtk4::Align::Start)
+                .build(),
+        );
         b.append(&mon_row);
         form.append(&b);
     }
@@ -614,10 +625,12 @@ fn show_workspace_rule_dialog<F>(
     pick_mon.connect_clicked({
         let editor = editor.clone();
         let monitor = monitor.clone();
-        move |_| show_string_picker(&editor, "Monitors", list_monitor_names(), {
-            let monitor = monitor.clone();
-            move |s| monitor.set_text(&s)
-        })
+        move |_| {
+            show_string_picker(&editor, "Monitors", list_monitor_names(), {
+                let monitor = monitor.clone();
+                move |s| monitor.set_text(&s)
+            })
+        }
     });
     cancel.connect_clicked({
         let editor = editor.clone();
@@ -695,9 +708,7 @@ fn show_workspace_rule_dialog<F>(
         wire_dialog_autosave(
             &realtime,
             &try_save,
-            &[
-                &workspace, &monitor, &gaps_in, &gaps_out, &layout,
-            ],
+            &[&workspace, &monitor, &gaps_in, &gaps_out, &layout],
             &[&default_cb, &persistent_cb, &no_border, &no_shadow],
         );
     }
@@ -748,7 +759,12 @@ fn show_layer_rule_dialog<F>(
 
     let blur = CheckButton::builder()
         .label("Blur")
-        .active(existing.as_ref().and_then(|r| r.effect_bool("blur")).unwrap_or(false))
+        .active(
+            existing
+                .as_ref()
+                .and_then(|r| r.effect_bool("blur"))
+                .unwrap_or(false),
+        )
         .build();
     let no_anim = CheckButton::builder()
         .label("No animation")
@@ -962,10 +978,7 @@ where
                 .build(),
         );
     }
-    let scroll = ScrolledWindow::builder()
-        .vexpand(true)
-        .child(&list)
-        .build();
+    let scroll = ScrolledWindow::builder().vexpand(true).child(&list).build();
     let close = Button::builder().label("Close").build();
     let root = GtkBox::builder()
         .orientation(Orientation::Vertical)
@@ -1389,7 +1402,14 @@ fn show_kind_dialog<F>(
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
-            show_animation_dialog(parent, existing, config_path, curve_names, realtime, on_saved)
+            show_animation_dialog(
+                parent,
+                existing,
+                config_path,
+                curve_names,
+                realtime,
+                on_saved,
+            )
         }
         _ => show_spec_dialog(parent, kind, existing, config_path, realtime, on_saved),
     }
@@ -1406,11 +1426,7 @@ fn show_curve_dialog<F>(
 {
     let is_new = existing.is_none();
     let editor = Window::builder()
-        .title(if is_new {
-            "Add curve"
-        } else {
-            "Edit curve"
-        })
+        .title(if is_new { "Add curve" } else { "Edit curve" })
         .transient_for(parent)
         .modal(true)
         .default_width(520)
@@ -1681,7 +1697,12 @@ fn show_animation_dialog<F>(
         .build();
     let enabled = CheckButton::builder()
         .label("Enabled")
-        .active(existing.as_ref().and_then(|i| i.get_bool("enabled")).unwrap_or(true))
+        .active(
+            existing
+                .as_ref()
+                .and_then(|i| i.get_bool("enabled"))
+                .unwrap_or(true),
+        )
         .build();
 
     let has_spring = existing
@@ -1771,7 +1792,10 @@ fn show_animation_dialog<F>(
     form.append(&field_block("Leaf", &leaf_entry));
     form.append(&leaf_dd);
     form.append(&enabled);
-    form.append(&field_block("Speed (bezier only; springs ignore speed)", &speed));
+    form.append(&field_block(
+        "Speed (bezier only; springs ignore speed)",
+        &speed,
+    ));
     {
         let row = GtkBox::builder()
             .orientation(Orientation::Vertical)
@@ -2003,7 +2027,10 @@ fn show_spec_dialog<F>(
                 .as_ref()
                 .and_then(|i| i.get_string(key))
                 .unwrap_or_default();
-            let entry = Entry::builder().text(&text).placeholder_text(*label).build();
+            let entry = Entry::builder()
+                .text(&text)
+                .placeholder_text(*label)
+                .build();
             form.append(&field_block(label, &entry));
             entries.borrow_mut().insert((*key).into(), entry);
         }
@@ -2093,10 +2120,7 @@ fn show_spec_dialog<F>(
                 if fields.get("type").and_then(|v| v.as_str()) == Some("bezier")
                     && !fields.contains_key("points")
                 {
-                    fields.insert(
-                        "points".into(),
-                        json!([[0.23, 1.0], [0.32, 1.0]]),
-                    );
+                    fields.insert("points".into(), json!([[0.23, 1.0], [0.32, 1.0]]));
                 }
             }
             if fields.is_empty() && !matches!(kind, SpecKind::Curve) {
@@ -2108,27 +2132,33 @@ fn show_spec_dialog<F>(
             let result = match kind {
                 SpecKind::Monitor => {
                     if let Some(item) = existing.as_ref() {
-                        writer::save_monitor(item, &fields).map(|r| format!("Saved monitor in {}", r.path))
+                        writer::save_monitor(item, &fields)
+                            .map(|r| format!("Saved monitor in {}", r.path))
                     } else if let Some(path) = config_path.as_ref() {
-                        writer::add_monitor(path, &fields).map(|r| format!("Added monitor in {}", r.path))
+                        writer::add_monitor(path, &fields)
+                            .map(|r| format!("Added monitor in {}", r.path))
                     } else {
                         Err(writer::WriteError::Invalid("missing path".into()))
                     }
                 }
                 SpecKind::Device => {
                     if let Some(item) = existing.as_ref() {
-                        writer::save_device(item, &fields).map(|r| format!("Saved device in {}", r.path))
+                        writer::save_device(item, &fields)
+                            .map(|r| format!("Saved device in {}", r.path))
                     } else if let Some(path) = config_path.as_ref() {
-                        writer::add_device(path, &fields).map(|r| format!("Added device in {}", r.path))
+                        writer::add_device(path, &fields)
+                            .map(|r| format!("Added device in {}", r.path))
                     } else {
                         Err(writer::WriteError::Invalid("missing path".into()))
                     }
                 }
                 SpecKind::Gesture => {
                     if let Some(item) = existing.as_ref() {
-                        writer::save_gesture(item, &fields).map(|r| format!("Saved gesture in {}", r.path))
+                        writer::save_gesture(item, &fields)
+                            .map(|r| format!("Saved gesture in {}", r.path))
                     } else if let Some(path) = config_path.as_ref() {
-                        writer::add_gesture(path, &fields).map(|r| format!("Added gesture in {}", r.path))
+                        writer::add_gesture(path, &fields)
+                            .map(|r| format!("Added gesture in {}", r.path))
                     } else {
                         Err(writer::WriteError::Invalid("missing path".into()))
                     }
@@ -2217,9 +2247,13 @@ fn build_config_page(
     let natural_scroll = CheckButton::builder().label("Natural scroll").build();
     let anims_enabled = CheckButton::builder().label("Animations enabled").build();
     let force_wallpaper = Entry::new();
-    let disable_logo = CheckButton::builder().label("Disable Hyprland logo").build();
+    let disable_logo = CheckButton::builder()
+        .label("Disable Hyprland logo")
+        .build();
     let vrr = Entry::new();
-    let dwindle_preserve = CheckButton::builder().label("dwindle preserve_split").build();
+    let dwindle_preserve = CheckButton::builder()
+        .label("dwindle preserve_split")
+        .build();
     let master_new_status = Entry::new();
 
     let entries = Rc::new(RefCell::new(ConfigFormEntries {
@@ -2291,7 +2325,10 @@ fn build_config_page(
     form.append(&natural_scroll);
     form.append(&dialog::section_label("animations / misc / layouts"));
     form.append(&anims_enabled);
-    form.append(&field_block("misc.force_default_wallpaper", &force_wallpaper));
+    form.append(&field_block(
+        "misc.force_default_wallpaper",
+        &force_wallpaper,
+    ));
     form.append(&disable_logo);
     form.append(&field_block("misc.vrr", &vrr));
     form.append(&dwindle_preserve);
@@ -2449,7 +2486,11 @@ fn apply_config_form_to_merged(e: &ConfigFormEntries, merged: &mut Value) {
         json!(e.resize_on_border.is_active()),
     );
     set_num(merged, &["decoration", "rounding"], &e.rounding.text());
-    set_num(merged, &["decoration", "active_opacity"], &e.active_opacity.text());
+    set_num(
+        merged,
+        &["decoration", "active_opacity"],
+        &e.active_opacity.text(),
+    );
     set_num(
         merged,
         &["decoration", "inactive_opacity"],
@@ -2495,7 +2536,11 @@ fn apply_config_form_to_merged(e: &ConfigFormEntries, merged: &mut Value) {
         &["dwindle", "preserve_split"],
         json!(e.dwindle_preserve.is_active()),
     );
-    set_str(merged, &["master", "new_status"], &e.master_new_status.text());
+    set_str(
+        merged,
+        &["master", "new_status"],
+        &e.master_new_status.text(),
+    );
 }
 
 fn set_num(root: &mut Value, path: &[&str], raw: &str) {
@@ -2527,12 +2572,14 @@ pub fn fill_config_form(entries: &ConfigFormEntries, merged: &Value, filling: &C
     entries
         .gaps_out
         .set_text(&settings_config::get_i64(merged, &["general", "gaps_out"], 20).to_string());
-    entries.border_size.set_text(
-        &settings_config::get_i64(merged, &["general", "border_size"], 1).to_string(),
-    );
     entries
-        .layout
-        .set_text(&settings_config::get_string(merged, &["general", "layout"], "dwindle"));
+        .border_size
+        .set_text(&settings_config::get_i64(merged, &["general", "border_size"], 1).to_string());
+    entries.layout.set_text(&settings_config::get_string(
+        merged,
+        &["general", "layout"],
+        "dwindle",
+    ));
     let active = settings_config::get_path(merged, &["general", "col", "active_border"])
         .map(settings_config::color_to_display)
         .unwrap_or_default();
@@ -2541,11 +2588,13 @@ pub fn fill_config_form(entries: &ConfigFormEntries, merged: &Value, filling: &C
         .map(settings_config::color_to_display)
         .unwrap_or_default();
     entries.inactive_border.set_text(&inactive);
-    entries.resize_on_border.set_active(settings_config::get_bool(
-        merged,
-        &["general", "resize_on_border"],
-        false,
-    ));
+    entries
+        .resize_on_border
+        .set_active(settings_config::get_bool(
+            merged,
+            &["general", "resize_on_border"],
+            false,
+        ));
     entries
         .rounding
         .set_text(&settings_config::get_i64(merged, &["decoration", "rounding"], 10).to_string());
@@ -2568,15 +2617,17 @@ pub fn fill_config_form(entries: &ConfigFormEntries, merged: &Value, filling: &C
     entries.blur_size.set_text(
         &settings_config::get_i64(merged, &["decoration", "blur", "size"], 3).to_string(),
     );
+    entries.kb_layout.set_text(&settings_config::get_string(
+        merged,
+        &["input", "kb_layout"],
+        "us",
+    ));
     entries
-        .kb_layout
-        .set_text(&settings_config::get_string(merged, &["input", "kb_layout"], "us"));
-    entries.follow_mouse.set_text(
-        &settings_config::get_i64(merged, &["input", "follow_mouse"], 1).to_string(),
-    );
-    entries.sensitivity.set_text(
-        &settings_config::get_f64(merged, &["input", "sensitivity"], 0.0).to_string(),
-    );
+        .follow_mouse
+        .set_text(&settings_config::get_i64(merged, &["input", "follow_mouse"], 1).to_string());
+    entries
+        .sensitivity
+        .set_text(&settings_config::get_f64(merged, &["input", "sensitivity"], 0.0).to_string());
     entries.natural_scroll.set_active(settings_config::get_bool(
         merged,
         &["input", "touchpad", "natural_scroll"],
@@ -2598,16 +2649,20 @@ pub fn fill_config_form(entries: &ConfigFormEntries, merged: &Value, filling: &C
     entries
         .vrr
         .set_text(&settings_config::get_i64(merged, &["misc", "vrr"], 0).to_string());
-    entries.dwindle_preserve.set_active(settings_config::get_bool(
-        merged,
-        &["dwindle", "preserve_split"],
-        false,
-    ));
-    entries.master_new_status.set_text(&settings_config::get_string(
-        merged,
-        &["master", "new_status"],
-        "master",
-    ));
+    entries
+        .dwindle_preserve
+        .set_active(settings_config::get_bool(
+            merged,
+            &["dwindle", "preserve_split"],
+            false,
+        ));
+    entries
+        .master_new_status
+        .set_text(&settings_config::get_string(
+            merged,
+            &["master", "new_status"],
+            "master",
+        ));
     filling.set(false);
 }
 

@@ -1,5 +1,5 @@
 use crate::dispatchers::{
-    self, by_category, find, generate, parse, Category, DispatcherDef, FieldDef, FieldKind,
+    self, Category, DispatcherDef, FieldDef, FieldKind, by_category, find, generate, parse,
 };
 use gtk4::prelude::*;
 use gtk4::{
@@ -11,8 +11,25 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 const WORKSPACE_PRESETS: &[&str] = &[
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "e+1", "e-1", "m+1", "m-1", "previous",
-    "empty", "special", "special:magic", "custom…",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "e+1",
+    "e-1",
+    "m+1",
+    "m-1",
+    "previous",
+    "empty",
+    "special",
+    "special:magic",
+    "custom…",
 ];
 
 const DIRECTIONS: &[&str] = &["left", "right", "up", "down", "l", "r", "u", "d"];
@@ -85,7 +102,12 @@ impl ActionBuilder {
             .halign(gtk4::Align::Start)
             .wrap(true)
             .selectable(true)
-            .css_classes(["monospace", "dim-label", "caption", "hyprbinds-action-preview"])
+            .css_classes([
+                "monospace",
+                "dim-label",
+                "caption",
+                "hyprbinds-action-preview",
+            ])
             .build();
 
         let raw_entry = Entry::builder()
@@ -233,7 +255,13 @@ impl ActionBuilder {
                         this_state.borrow_mut().values = parsed.values;
                     }
                     *this_suppress.borrow_mut() = false;
-                    rebuild_options_into(&options, &this_state, &this_suppress, &preview, &raw_entry);
+                    rebuild_options_into(
+                        &options,
+                        &this_state,
+                        &this_suppress,
+                        &preview,
+                        &raw_entry,
+                    );
                     preview.set_text(&text);
                 } else {
                     preview.set_text(&text);
@@ -477,9 +505,7 @@ where
                 entry,
             }
         }
-        FieldKind::Number {
-            min, max, step, ..
-        } => {
+        FieldKind::Number { min, max, step, .. } => {
             let spin = SpinButton::with_range(min, max, step);
             let val = current.parse::<f64>().unwrap_or(min);
             spin.set_value(val);

@@ -1,6 +1,6 @@
 //! RGB Studio — frame-based per-key animations and JSON presets.
 
-use crate::experimental::via::{self, hsv_to_rgb, PaintBackend, ViaError, ViaResult};
+use crate::experimental::via::{self, PaintBackend, ViaError, ViaResult, hsv_to_rgb};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -212,11 +212,7 @@ fn sanitize_name(name: &str) -> String {
         })
         .collect();
     let s = s.trim_matches('_').to_string();
-    if s.is_empty() {
-        "untitled".into()
-    } else {
-        s
-    }
+    if s.is_empty() { "untitled".into() } else { s }
 }
 
 pub fn preset_path(name: &str) -> PathBuf {
@@ -256,10 +252,10 @@ pub fn load_preset(name: &str) -> ViaResult<Animation> {
 }
 
 pub fn load_preset_path(path: &Path) -> ViaResult<Animation> {
-    let data = fs::read_to_string(path)
-        .map_err(|e| ViaError::Message(format!("read {path:?}: {e}")))?;
-    let mut anim: Animation = serde_json::from_str(&data)
-        .map_err(|e| ViaError::Message(format!("parse preset: {e}")))?;
+    let data =
+        fs::read_to_string(path).map_err(|e| ViaError::Message(format!("read {path:?}: {e}")))?;
+    let mut anim: Animation =
+        serde_json::from_str(&data).map_err(|e| ViaError::Message(format!("parse preset: {e}")))?;
     anim.ensure_frame();
     if anim.name.trim().is_empty() {
         anim.name = path
@@ -289,9 +285,13 @@ pub fn push_frame(
 ) -> ViaResult<()> {
     let mut leds: Vec<(u8, u8, u8, u8)> = Vec::new();
     for cell in &frame.cells {
-        if let Some(index) =
-            via::led_index_for_key(vendor_id, product_id, cell.row, cell.col, Some(layout_order))
-        {
+        if let Some(index) = via::led_index_for_key(
+            vendor_id,
+            product_id,
+            cell.row,
+            cell.col,
+            Some(layout_order),
+        ) {
             leds.push((index, cell.r, cell.g, cell.b));
         }
     }

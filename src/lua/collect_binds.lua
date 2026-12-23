@@ -194,7 +194,9 @@ end
 
 local function collect_spec(list, spec, level)
   spec = type(spec) == "table" and spec or {}
-  local file, line = source_info(level or 3)
+  -- `level` is the hl.* wrapper. Add one frame so attribution lands on the
+  -- user config (or require()'d module), matching hl.bind / hl.window_rule.
+  local file, line = source_info((level or 3) + 1)
   local fields = {}
   for k, v in pairs(spec) do
     fields[tostring(k)] = v

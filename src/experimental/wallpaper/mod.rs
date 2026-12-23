@@ -104,12 +104,7 @@ pub fn query() -> Result<Vec<OutputWallpaper>, String> {
             .split_once(':')
             .map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))
             .unwrap_or_else(|| (line.to_string(), String::new()));
-        let size = rest
-            .split(',')
-            .next()
-            .unwrap_or("")
-            .trim()
-            .to_string();
+        let size = rest.split(',').next().unwrap_or("").trim().to_string();
         let image = if let Some(idx) = rest.to_ascii_lowercase().find("image:") {
             rest[idx + 6..].trim().to_string()
         } else if let Some(idx) = rest.find('/') {

@@ -451,10 +451,7 @@ pub fn effective_string(doc: &DocumentMut, opt: &ConfigOption) -> String {
 pub fn effective_integer(doc: &DocumentMut, opt: &ConfigOption) -> i64 {
     match get_option(doc, opt) {
         OptionValue::Integer(v) => v,
-        _ => display_default(opt)
-            .replace('_', "")
-            .parse()
-            .unwrap_or(0),
+        _ => display_default(opt).replace('_', "").parse().unwrap_or(0),
     }
 }
 

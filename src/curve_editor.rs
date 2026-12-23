@@ -3,10 +3,8 @@
 use gtk4::cairo::{Context, LineCap, LineJoin};
 use gtk4::gdk::RGBA;
 use gtk4::prelude::*;
-use gtk4::{
-    Box as GtkBox, DrawingArea, DropDown, Entry, GestureDrag, Label, Orientation,
-};
-use serde_json::{json, Value};
+use gtk4::{Box as GtkBox, DrawingArea, DropDown, Entry, GestureDrag, Label, Orientation};
+use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -492,7 +490,9 @@ impl SpringEditor {
         root.append(&nums);
         root.append(
             &Label::builder()
-                .label("Keep mass ≈ 1. Higher stiffness = snappier; higher dampening = less bounce.")
+                .label(
+                    "Keep mass ≈ 1. Higher stiffness = snappier; higher dampening = less bounce.",
+                )
                 .wrap(true)
                 .css_classes(["dim-label", "caption"])
                 .halign(gtk4::Align::Start)

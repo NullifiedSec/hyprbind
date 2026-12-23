@@ -8,15 +8,13 @@ use std::path::{Path, PathBuf};
 use crate::keys::lua_string_literal;
 use crate::variables::ConfigVariable;
 use crate::writer::error::{
-    ok_result, ok_result_many, write_config_atomic, WriteError, WriteMode, WriteResult,
+    WriteError, WriteMode, WriteResult, ok_result, ok_result_many, write_config_atomic,
 };
 use crate::writer::locate::line_start_offsets;
 use crate::writer::lua_text::{
     is_lua_ident, leading_ws, line_ending, rename_identifier_outside_strings,
 };
-use crate::writer::section::{
-    append_into_section, MANAGED_VARS_BEGIN, MANAGED_VARS_END,
-};
+use crate::writer::section::{MANAGED_VARS_BEGIN, MANAGED_VARS_END, append_into_section};
 
 pub fn save_variable(
     var: &ConfigVariable,
@@ -39,11 +37,7 @@ pub fn save_variable(
             "variable has no source location".into(),
         ));
     }
-    if new_name != var.name
-        && existing_names
-            .iter()
-            .any(|n| n == new_name)
-    {
+    if new_name != var.name && existing_names.iter().any(|n| n == new_name) {
         return Err(WriteError::Invalid(format!(
             "variable '{new_name}' already exists"
         )));

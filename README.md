@@ -1,6 +1,6 @@
 # Hyprbind
 
-A native GTK4 configuration studio for [Hyprland](https://hypr.land/) — built to make editing keybinds, rules, monitors, appearance, and the rest of your Hyprland setup easier without giving up control of the underlying configuration.
+A native QML / Qt 6 configuration studio for [Hyprland](https://hypr.land/) — built to make editing keybinds, rules, monitors, appearance, and the rest of your Hyprland setup easier without giving up control of the underlying configuration.
 
 > **Early development:** Hyprbind is usable, but it is still evolving. Keep your configuration under version control or maintain your own backups when testing development builds.
 
@@ -8,7 +8,7 @@ A native GTK4 configuration studio for [Hyprland](https://hypr.land/) — built 
 
 Hyprland configuration is powerful, but a sufficiently large setup eventually becomes a collection of binds, rules, variables, monitor declarations, animations, and supporting tools spread across configuration files.
 
-Hyprbind puts a graphical workspace in front of that configuration while keeping the config itself as the source of truth. It parses your existing setup, exposes supported settings through native GTK4 interfaces, and writes managed changes back with automatic backups.
+Hyprbind puts a graphical workspace in front of that configuration while keeping the config itself as the source of truth. It executes your Lua config through a stubbed Hyprland API, exposes supported settings through a QML interface backed by CXX-Qt, and writes managed changes back with automatic backups.
 
 It is not intended to replace Hyprland's configuration language. The goal is to make the parts you change often easier to inspect and edit while leaving the underlying configuration accessible.
 
@@ -26,7 +26,7 @@ It is not intended to replace Hyprland's configuration language. The goal is to 
 - Gestures
 - Configuration health checks and logs
 - JSON import/export
-- Rotating backups before managed writes
+- Rotating backups before managed writes, including `require()`d Lua modules
 
 ### Experimental tools
 
@@ -39,16 +39,25 @@ Hyprbind also contains integrations that go beyond Hyprland itself. They current
 - Audio controls
 - Screenshare helpers
 
-Developer mode can be enabled from the **Health** page.
+Developer mode can be enabled from the **Health** page. The experimental companion studios remain available through the GTK compatibility UI (`hyprbinds --gtk`) while those surfaces finish migrating.
+
+## Architecture
+
+- **QML / Qt Quick** is the primary desktop UI (`qml/`).
+- **CXX-Qt 0.10.0** bridges QML to the existing Rust backend (`src/qml_*.rs`).
+- **Rust** owns config discovery, Lua collection, validation, backups, writers, and import/export.
+- **GTK4** remains a legacy/developer fallback via `--gtk`.
+
+Hyprbinds reads `~/.config/hypr/hyprland.lua` by default. Override the entry file with `--config <path>` or the `HYPRBINDS_CONFIG` environment variable. `require()`d modules next to that entry file are collected, edited in place, backed up, and restored together with the entry file.
 
 ## Building from source
 
 Hyprbind is currently built and tested as a source project rather than distributed as a stable packaged release.
 
-See [`DEPENDENCIES.md`](DEPENDENCIES.md) for the full dependency notes. On Arch-based systems, the basic development dependencies can be installed with:
+See [`DEPENDENCIES.md`](DEPENDENCIES.md) for the full dependency notes. On Arch-based systems, the development dependencies can be installed with:
 
 ```bash
-sudo pacman -S rust gtk4 pkgconf base-devel
+sudo pacman -S rust gtk4 qt6-base qt6-declarative qt6-tools cmake ninja pkgconf base-devel lua
 ```
 
 Then build Hyprbind:
@@ -71,7 +80,7 @@ or run the built binary directly:
 ./target/release/hyprbinds
 ```
 
-An optional desktop entry is included:
+A desktop entry is included:
 
 ```bash
 cp packaging/dev.hyprbinds.Hyprbinds.desktop ~/.local/share/applications/
@@ -79,20 +88,33 @@ cp packaging/dev.hyprbinds.Hyprbinds.desktop ~/.local/share/applications/
 
 ## CLI
 
-Hyprbind also exposes a small command-line interface for diagnostics and configuration transfer.
+Hyprbind exposes a command-line interface for launching either UI, diagnostics, and configuration transfer.
 
 | Flag | Description |
 | --- | --- |
-| *(none)* | Launch the GTK application |
-| `--health` | Print session diagnostics |
+| *(none)* / `--qml` | Launch the QML application |
+| `--gtk` | Launch the legacy GTK compatibility UI |
+| `--config <path>` | Use this Hyprland Lua entry file |
+| `--health` | Print session and config diagnostics |
 | `--sysinfo` | Print a hardware/software information dump |
 | `--dump` / `--json` | Summarize the loaded Hyprland configuration |
 | `--export <path>` | Export configuration data as JSON |
 | `--import <path>` | Restore configuration data from an export |
+| `-h` / `--help` | Show CLI help |
+| `-V` / `--version` | Print the crate version |
+
+`HYPRBINDS_CONFIG` selects the entry file when `--config` is omitted.
 
 ## Safety and backups
 
 Configuration editors should not turn one bad click into a ruined desktop session. Hyprbind performs managed writes with rotating backups, but development software can still contain bugs.
+
+Each modified Lua file is snapshotted before write:
+
+- sidecar: `<file>.hyprbinds.bak`
+- history: `~/.config/hyprbinds/backups/<file>.<timestamp>.lua` (keeps 12)
+
+**Restore** (top bar or Ctrl+P → “Restore last good config”) copies the newest snapshot back for the entry file and every related `require()` module that has a backup.
 
 For important setups, keep your Hyprland configuration in Git or another independent backup system as well.
 

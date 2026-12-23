@@ -43,7 +43,11 @@ pub(crate) fn find_call_span(
 
     let search_from = line_starts[idx.saturating_sub(2)];
     // Window rules are often multi-line; search farther ahead.
-    let ahead = if needle.contains("window_rule") { 40 } else { 5 };
+    let ahead = if needle.contains("window_rule") {
+        40
+    } else {
+        5
+    };
     let search_to = if idx + ahead < line_starts.len() {
         line_starts[idx + ahead]
     } else {

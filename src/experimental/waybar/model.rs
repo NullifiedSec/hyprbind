@@ -1,6 +1,6 @@
 //! In-memory Waybar bar model (primary JSON + include awareness).
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -292,7 +292,13 @@ impl WaybarModel {
         self.set_zone_modules(zone, mods);
     }
 
-    pub fn move_module_to_zone(&mut self, name: &str, from: Zone, to: Zone, to_index: Option<usize>) {
+    pub fn move_module_to_zone(
+        &mut self,
+        name: &str,
+        from: Zone,
+        to: Zone,
+        to_index: Option<usize>,
+    ) {
         let mut from_mods = self.zone_modules(from);
         from_mods.retain(|m| m != name);
         self.set_zone_modules(from, from_mods);

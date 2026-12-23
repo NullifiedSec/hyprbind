@@ -2,12 +2,12 @@
 
 use crate::bind::BindCollection;
 use crate::config;
-use crate::ui_prefs::{self, UiPrefs};
 use crate::experimental::via;
 use crate::experimental::via::studio::{self, Animation};
 use crate::experimental::wallpaper::{self, WallpaperPrefs};
 use crate::experimental::waybar;
 use crate::experimental::waybar::model::WaybarModel;
+use crate::ui_prefs::{self, UiPrefs};
 use crate::writer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -284,9 +284,7 @@ pub fn import_all(
                 BundleError::Message("could not resolve Hyprland config path".into())
             })?;
             match writer::apply_collection(&path, hypr) {
-                Ok(wr) => report
-                    .messages
-                    .push(format!("hyprland → {}", wr.path)),
+                Ok(wr) => report.messages.push(format!("hyprland → {}", wr.path)),
                 Err(e) => report.errors.push(format!("hyprland: {e}")),
             }
         }
@@ -400,10 +398,7 @@ fn write_portal_conf(contents: &str) -> Result<String, BundleError> {
     Ok(format!("portal → {}", path.display()))
 }
 
-pub fn export_to_path(
-    collection: &BindCollection,
-    path: &Path,
-) -> Result<(), BundleError> {
+pub fn export_to_path(collection: &BindCollection, path: &Path) -> Result<(), BundleError> {
     let bundle = export_all(collection)?;
     let text = to_pretty_json(&bundle)?;
     if let Some(parent) = path.parent() {

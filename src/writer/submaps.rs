@@ -8,10 +8,10 @@ use std::path::Path;
 
 use crate::env::Submap;
 use crate::keys::lua_string_literal;
-use crate::writer::error::{ok_result, write_config_atomic, WriteError, WriteMode, WriteResult};
+use crate::writer::error::{WriteError, WriteMode, WriteResult, ok_result, write_config_atomic};
 use crate::writer::section::{
-    append_into_section, ensure_managed_section, insert_into_managed_section,
-    MANAGED_SUBMAPS_BEGIN, MANAGED_SUBMAPS_END,
+    MANAGED_SUBMAPS_BEGIN, MANAGED_SUBMAPS_END, append_into_section, ensure_managed_section,
+    insert_into_managed_section,
 };
 
 pub fn add_submap(config_path: &Path, name: &str) -> Result<WriteResult, WriteError> {
@@ -20,9 +20,7 @@ pub fn add_submap(config_path: &Path, name: &str) -> Result<WriteResult, WriteEr
         return Err(WriteError::Invalid("submap name cannot be empty".into()));
     }
     if name == "reset" || name == "global" {
-        return Err(WriteError::Invalid(format!(
-            "'{name}' is reserved"
-        )));
+        return Err(WriteError::Invalid(format!("'{name}' is reserved")));
     }
     if !config_path.is_file() {
         return Err(WriteError::Missing(config_path.display().to_string()));
@@ -58,9 +56,7 @@ pub fn delete_submap(submap: &Submap) -> Result<WriteResult, WriteError> {
         )));
     }
     if submap.source_file.is_empty() {
-        return Err(WriteError::Invalid(
-            "submap has no source location".into(),
-        ));
+        return Err(WriteError::Invalid("submap has no source location".into()));
     }
     let path = Path::new(&submap.source_file);
     if !path.is_file() {
@@ -143,7 +139,8 @@ fn find_define_submap_span(source: &str, name: &str) -> Option<(usize, usize)> {
         // crude scan for "function" / "end"
         if after[i..].starts_with("function")
             && (i + 8 == after.len()
-                || !after.as_bytes()[i + 8].is_ascii_alphanumeric() && after.as_bytes()[i + 8] != b'_')
+                || !after.as_bytes()[i + 8].is_ascii_alphanumeric()
+                    && after.as_bytes()[i + 8] != b'_')
         {
             depth += 1;
             i += 8;
@@ -151,7 +148,8 @@ fn find_define_submap_span(source: &str, name: &str) -> Option<(usize, usize)> {
         }
         if after[i..].starts_with("end")
             && (i + 3 == after.len()
-                || !after.as_bytes()[i + 3].is_ascii_alphanumeric() && after.as_bytes()[i + 3] != b'_')
+                || !after.as_bytes()[i + 3].is_ascii_alphanumeric()
+                    && after.as_bytes()[i + 3] != b'_')
         {
             depth -= 1;
             if depth == 0 {

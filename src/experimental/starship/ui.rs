@@ -104,12 +104,18 @@ pub fn build_starship_page(status: Rc<dyn Fn(String)>) -> StarshipPage {
         .build();
 
     let notebook = Notebook::new();
-    notebook.append_page(&wrap_scroll(&shells_body), Some(&Label::new(Some("Shells"))));
+    notebook.append_page(
+        &wrap_scroll(&shells_body),
+        Some(&Label::new(Some("Shells"))),
+    );
     notebook.append_page(
         &wrap_scroll(&options_body),
         Some(&Label::new(Some("Options"))),
     );
-    notebook.append_page(&wrap_scroll(&config_body), Some(&Label::new(Some("Config"))));
+    notebook.append_page(
+        &wrap_scroll(&config_body),
+        Some(&Label::new(Some("Config"))),
+    );
     notebook.append_page(
         &wrap_scroll(&presets_body),
         Some(&Label::new(Some("Presets"))),
@@ -120,8 +126,7 @@ pub fn build_starship_page(status: Rc<dyn Fn(String)>) -> StarshipPage {
     let refresh_ui: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
     let refresh_busy = Rc::new(Cell::new(false));
 
-    let sync_toml_from_editor: Rc<RefCell<Option<Rc<dyn Fn()>>>> =
-        Rc::new(RefCell::new(None));
+    let sync_toml_from_editor: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
 
     let do_meta_preview = {
         let state = Rc::clone(&state);
@@ -335,10 +340,7 @@ fn rebuild_shells_tab(
             .label(if installed {
                 format!("Found on PATH — {}", starship::status_label())
             } else {
-                format!(
-                    "Not installed. Install with: {}",
-                    starship::install_hint()
-                )
+                format!("Not installed. Install with: {}", starship::install_hint())
             })
             .halign(gtk4::Align::Start)
             .wrap(true)
@@ -597,10 +599,7 @@ fn option_row(
     col.append(&dialog::row_sub(opt.hint));
     col.append(&dialog::row_meta(&format!("`{}`", opt.path)));
 
-    let unset = matches!(
-        super::options::get_option(doc, opt),
-        OptionValue::Unset
-    );
+    let unset = matches!(super::options::get_option(doc, opt), OptionValue::Unset);
     if unset {
         col.append(&dialog::row_meta(&format!(
             "Using default: {}",
@@ -765,7 +764,9 @@ fn rebuild_config_tab(
     );
     body.append(
         &Label::builder()
-            .label("Full config editor. Options tab writes here; Apply saves to disk (with a backup).")
+            .label(
+                "Full config editor. Options tab writes here; Apply saves to disk (with a backup).",
+            )
             .halign(gtk4::Align::Start)
             .wrap(true)
             .xalign(0.0)
@@ -830,9 +831,7 @@ fn rebuild_presets_tab(
     );
     body.append(
         &Label::builder()
-            .label(
-                "Loading a preset replaces the editor contents. Apply to write starship.toml.",
-            )
+            .label("Loading a preset replaces the editor contents. Apply to write starship.toml.")
             .halign(gtk4::Align::Start)
             .wrap(true)
             .xalign(0.0)

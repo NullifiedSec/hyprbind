@@ -346,10 +346,7 @@ impl Sidebar {
     }
 }
 
-pub fn build_sidebar(
-    on_navigate: Rc<dyn Fn(&str)>,
-    developer_mode: bool,
-) -> Sidebar {
+pub fn build_sidebar(on_navigate: Rc<dyn Fn(&str)>, developer_mode: bool) -> Sidebar {
     let filter = Entry::builder()
         .placeholder_text("Filter…")
         .hexpand(true)

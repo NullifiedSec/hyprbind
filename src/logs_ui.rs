@@ -109,20 +109,18 @@ pub fn build_logs_page(status: Rc<dyn Fn(String)>) -> LogsPage {
         let tag_dd = tag_dd.clone();
         let status = Rc::clone(&status);
         let render = Rc::clone(&render);
-        Rc::new(move || {
-            match logs::fetch(400) {
-                Ok(fetched) => {
-                    let count = fetched.len();
-                    refresh_tag_dropdown(&tag_dd, &fetched);
-                    *entries.borrow_mut() = fetched;
-                    status(format!("Loaded {count} journal entries."));
-                    render();
-                }
-                Err(e) => {
-                    *entries.borrow_mut() = Vec::new();
-                    status(format!("Log fetch failed: {e}"));
-                    render();
-                }
+        Rc::new(move || match logs::fetch(400) {
+            Ok(fetched) => {
+                let count = fetched.len();
+                refresh_tag_dropdown(&tag_dd, &fetched);
+                *entries.borrow_mut() = fetched;
+                status(format!("Loaded {count} journal entries."));
+                render();
+            }
+            Err(e) => {
+                *entries.borrow_mut() = Vec::new();
+                status(format!("Log fetch failed: {e}"));
+                render();
             }
         })
     };
@@ -208,10 +206,7 @@ fn refresh_tag_dropdown(tag_dd: &DropDown, entries: &[LogEntry]) {
 fn log_row(entry: &LogEntry) -> ListBoxRow {
     let badge = Label::builder()
         .label(logs::severity_label(entry.severity))
-        .css_classes([
-            "hyprbinds-log-badge",
-            logs::css_class(entry.severity),
-        ])
+        .css_classes(["hyprbinds-log-badge", logs::css_class(entry.severity)])
         .valign(gtk4::Align::Start)
         .build();
 
