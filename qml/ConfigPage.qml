@@ -39,6 +39,10 @@ Item {
         status(payload.warning || "Merged config loaded. Changes are written through the managed override writer.")
     }
 
+    function focusFilter() {
+        configEditor.forceActiveFocus()
+    }
+
     function save() {
         let parsed
         try {
@@ -105,7 +109,7 @@ Item {
                 text: "Advanced merged-config editor · typed JSON is preserved by the existing managed writer."
                 color: theme.textSecondary
                 font.family: "Inter"
-                font.pixelSize: 10
+                font.pixelSize: theme.fontMeta
                 elide: Text.ElideRight
             }
         }

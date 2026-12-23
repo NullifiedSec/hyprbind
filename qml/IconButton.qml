@@ -56,7 +56,10 @@ Button {
         Behavior on border.color { ColorAnimation { duration: 145 } }
     }
 
-    ToolTip.visible: control.hovered && control.tooltip.length > 0
-    ToolTip.text: control.tooltip
-    ToolTip.delay: 450
+    UiToolTip {
+        visible: control.hovered && control.tooltip.length > 0
+        text: control.tooltip
+        delay: 450
+        darkMode: control.darkMode
+    }
 }

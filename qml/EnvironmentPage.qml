@@ -99,6 +99,16 @@ Item {
         editorName.forceActiveFocus()
     }
 
+    function focusFilter() {
+        envSearch.forceActiveFocus()
+    }
+
+    function requestDelete() {
+        if (!selectedName)
+            return
+        deleteConfirm.open()
+    }
+
     function deleteSelected() {
         if (!selectedName)
             return
@@ -172,7 +182,7 @@ Item {
                 darkMode: root.darkMode
                 danger: true
                 enabled: root.selectedName.length > 0
-                onClicked: root.deleteSelected()
+                onClicked: root.requestDelete()
             }
         }
     }
@@ -257,9 +267,9 @@ Item {
                     Text {
                         width: parent.width
                         text: sourceFile ? sourceFile.split("/").pop() + ":" + sourceLine : "managed config"
-                        color: theme.alpha(theme.textSecondary, 0.56)
-                        font.family: "Inter"
-                        font.pixelSize: 9
+                        color: theme.textMuted
+                        font.family: theme.fontUi
+                        font.pixelSize: theme.fontMeta
                         elide: Text.ElideRight
                     }
                 }
@@ -273,6 +283,21 @@ Item {
                         root.selectedName = name
                         root.openEditEditor()
                     }
+                }
+
+                activeFocusOnTab: true
+                Keys.onReturnPressed: {
+                    root.selectedName = name
+                    root.openEditEditor()
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -2
+                    radius: 12
+                    color: "transparent"
+                    border.width: 2
+                    border.color: theme.focusRing
+                    visible: envRow.activeFocus
                 }
             }
         }
@@ -449,5 +474,15 @@ Item {
                 }
             }
         }
+    }
+
+    ConfirmDialog {
+        id: deleteConfirm
+        parent: Overlay.overlay
+        darkMode: root.darkMode
+        subject: "Delete environment variable"
+        bodyText: "Delete the selected environment variable? This cannot be undone from this page."
+        confirmText: "Delete"
+        onAccepted: root.deleteSelected()
     }
 }

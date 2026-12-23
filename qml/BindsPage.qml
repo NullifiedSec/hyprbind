@@ -113,6 +113,21 @@ Item {
         status(payload.message || "Bind saved.")
     }
 
+    function focusFilter() {
+        searchField.forceActiveFocus()
+    }
+
+    function showConflicts() {
+        conflictsOnly = true
+        rebuildModel()
+        status("Showing bind conflicts.")
+    }
+
+    function requestDelete() {
+        if (selectedId < 0) return
+        deleteConfirm.open()
+    }
+
     function deleteSelected() {
         if (selectedId < 0) return
         const payload = parse(catalog.deleteItem("binds", selectedId))
@@ -132,16 +147,16 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: root.compactToolbar ? 145 : 101
+        height: root.compactToolbar ? 148 : 108
 
         GlassField {
             id: searchField
             anchors.left: parent.left
-            anchors.right: root.compactToolbar ? parent.right : actions.left
-            anchors.rightMargin: root.compactToolbar ? 0 : 12
+            anchors.right: actions.left
+            anchors.rightMargin: 12
             anchors.top: parent.top
             anchors.topMargin: 4
-            implicitHeight: 43
+            implicitHeight: theme.heightSearch
             darkMode: root.darkMode
             placeholderText: "Filter binds by key, action, name, submap..."
             leftPadding: 42
@@ -161,20 +176,20 @@ Item {
         Row {
             id: actions
             anchors.right: parent.right
-            anchors.top: root.compactToolbar ? searchField.bottom : parent.top
-            anchors.topMargin: root.compactToolbar ? 7 : 4
+            anchors.top: parent.top
+            anchors.topMargin: 4
             spacing: 7
 
             IconButton { iconName: "plus"; tooltip: "Add bind"; darkMode: root.darkMode; accent: true; onClicked: root.openAdd() }
             IconButton { iconName: "edit"; tooltip: "Edit selected bind"; darkMode: root.darkMode; enabled: root.selectedId >= 0; onClicked: root.openEdit() }
-            IconButton { iconName: "trash"; tooltip: "Delete selected bind"; darkMode: root.darkMode; danger: true; enabled: root.selectedId >= 0; onClicked: root.deleteSelected() }
+            IconButton { iconName: "trash"; tooltip: "Delete selected bind"; darkMode: root.darkMode; danger: true; enabled: root.selectedId >= 0; onClicked: root.requestDelete() }
         }
 
         Item {
             id: filterRow
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: root.compactToolbar ? actions.bottom : searchField.bottom
+            anchors.top: searchField.bottom
             anchors.topMargin: 8
             height: 39
 
@@ -363,7 +378,7 @@ Item {
                     text: sourceLabel + (sharedSource ? "  ·  shared source" : "") + (conflict ? "  ·  conflict" : "")
                     color: conflict ? theme.danger : theme.alpha(theme.textSecondary, 0.54)
                     font.family: "Inter"
-                    font.pixelSize: 9
+                    font.pixelSize: theme.fontMeta
                     elide: Text.ElideRight
                 }
             }
@@ -384,7 +399,7 @@ Item {
                     color: theme.controlFill
                     border.width: 1
                     border.color: theme.controlRim
-                    Text { id: submapText; anchors.centerIn: parent; text: submap; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 9 }
+                    Text { id: submapText; anchors.centerIn: parent; text: submap; color: theme.textMuted; font.family: theme.fontUi; font.pixelSize: theme.fontMeta }
                 }
                 Rectangle {
                     visible: flagsLabel.length > 0
@@ -394,13 +409,25 @@ Item {
                     color: theme.controlFill
                     border.width: 1
                     border.color: theme.controlRim
-                    Text { id: flagsText; anchors.centerIn: parent; text: flagsLabel; color: theme.textSecondary; font.family: "Inter"; font.pixelSize: 9 }
+                    Text { id: flagsText; anchors.centerIn: parent; text: flagsLabel; color: theme.textMuted; font.family: theme.fontUi; font.pixelSize: theme.fontMeta }
                 }
             }
 
             TapHandler {
                 onTapped: root.selectedId = entryId
                 onDoubleTapped: { root.selectedId = entryId; root.openEdit() }
+            }
+
+            activeFocusOnTab: true
+            Keys.onReturnPressed: { root.selectedId = entryId; root.openEdit() }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -2
+                radius: 12
+                color: "transparent"
+                border.width: 2
+                border.color: theme.focusRing
+                visible: row.activeFocus
             }
         }
 
@@ -453,5 +480,15 @@ Item {
                 GlassButton { text: editor.editing ? "Save" : "Add"; darkMode: root.darkMode; accent: true; enabled: editorName.text.trim().length > 0 && editorKeys.text.trim().length > 0 && editorAction.text.trim().length > 0; onClicked: root.saveEditor() }
             }
         }
+    }
+
+    ConfirmDialog {
+        id: deleteConfirm
+        parent: Overlay.overlay
+        darkMode: root.darkMode
+        subject: "Delete bind"
+        bodyText: "Delete the selected bind? This cannot be undone from this page."
+        confirmText: "Delete"
+        onAccepted: root.deleteSelected()
     }
 }

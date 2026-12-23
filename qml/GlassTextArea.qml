@@ -36,7 +36,7 @@ ScrollView {
     TextArea {
         id: editor
         color: theme.textPrimary
-        placeholderTextColor: theme.alpha(theme.textSecondary, 0.58)
+        placeholderTextColor: theme.textMuted
         selectionColor: theme.alpha(theme.foreground, control.darkMode ? 0.14 : 0.16)
         selectedTextColor: theme.textPrimary
         font.family: "monospace"

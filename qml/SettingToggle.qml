@@ -7,12 +7,37 @@ Item {
     property string title: "Setting"
     property string subtitle: ""
     property bool checked: false
+    property bool keyboardFocus: false
 
     signal toggled(bool checked)
 
     HyprbindTheme { id: theme; darkMode: root.darkMode }
 
     implicitHeight: 64
+    activeFocusOnTab: true
+
+    Keys.onReturnPressed: root.toggled(!root.checked)
+    Keys.onEnterPressed: root.toggled(!root.checked)
+    Keys.onSpacePressed: root.toggled(!root.checked)
+
+    onActiveFocusChanged: {
+        root.keyboardFocus = activeFocus && (
+            focusReason === Qt.TabFocusReason
+            || focusReason === Qt.BacktabFocusReason
+            || focusReason === Qt.ShortcutFocusReason
+            || focusReason === Qt.OtherFocusReason
+        )
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -theme.focusRingOffset
+        radius: theme.radiusControl
+        color: "transparent"
+        border.width: theme.focusRingWidth
+        border.color: theme.focusRing
+        visible: root.keyboardFocus
+    }
 
     Column {
         anchors.left: parent.left
@@ -25,8 +50,8 @@ Item {
             width: parent.width
             text: root.title
             color: theme.textPrimary
-            font.family: "Inter"
-            font.pixelSize: 13
+            font.family: theme.fontUi
+            font.pixelSize: theme.fontBody
             font.weight: Font.Medium
             elide: Text.ElideRight
         }
@@ -34,9 +59,9 @@ Item {
         Text {
             width: parent.width
             text: root.subtitle
-            color: theme.alpha(theme.textSecondary, 0.78)
-            font.family: "Inter"
-            font.pixelSize: 11
+            color: theme.textMuted
+            font.family: theme.fontUi
+            font.pixelSize: theme.fontMeta
             elide: Text.ElideRight
         }
     }
@@ -52,19 +77,6 @@ Item {
         border.width: 1
         border.color: root.checked ? theme.alpha(theme.accent, 0.30) : theme.controlRim
         scale: tap.pressed ? 0.97 : 1
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.leftMargin: 7
-            anchors.rightMargin: 7
-            height: 1
-            radius: 1
-            color: root.checked
-                ? theme.alpha(theme.foreground, 0.08)
-                : theme.controlInnerRim
-        }
 
         Rectangle {
             width: 19

@@ -12,7 +12,7 @@ GlassPanel {
     HyprbindTheme { id: theme; darkMode: root.darkMode }
 
     implicitHeight: 126
-    cornerRadius: 15
+    cornerRadius: 12
     elevated: false
 
     Rectangle {
@@ -48,9 +48,9 @@ GlassPanel {
         Text {
             width: parent.width
             text: root.title
-            color: theme.alpha(theme.textSecondary, 0.76)
-            font.family: "Inter"
-            font.pixelSize: 10
+            color: theme.textMuted
+            font.family: theme.fontUi
+            font.pixelSize: theme.fontMeta
             font.weight: Font.DemiBold
             font.letterSpacing: 0.7
             elide: Text.ElideRight
@@ -75,9 +75,9 @@ GlassPanel {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 15
         text: root.subtitle
-        color: theme.alpha(theme.textSecondary, 0.78)
-        font.family: "Inter"
-        font.pixelSize: 11
+        color: theme.textMuted
+        font.family: theme.fontUi
+        font.pixelSize: theme.fontMeta
         elide: Text.ElideRight
     }
 }

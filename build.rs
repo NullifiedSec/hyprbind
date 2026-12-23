@@ -36,6 +36,10 @@ fn main() {
                 "qml/SettingField.qml",
                 "qml/SettingToggle.qml",
                 "qml/SettingSlider.qml",
+                "qml/UiToolTip.qml",
+                "qml/BaseDialog.qml",
+                "qml/ConfirmDialog.qml",
+                "qml/CommandPalette.qml",
             ])
             .depend("QtQuick")
             .depend("QtQuick.Controls")
