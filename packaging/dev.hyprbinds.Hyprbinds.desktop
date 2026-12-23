@@ -8,5 +8,6 @@ Exec=hyprbinds
 Icon=preferences-desktop
 Terminal=false
 Categories=Settings;DesktopSettings;
-Keywords=hyprland;wayland;keybinds;config;
+Keywords=hyprland;wayland;keybinds;config;qml;
 StartupNotify=true
+StartupWMClass=hyprbinds

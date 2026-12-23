@@ -114,10 +114,10 @@ impl qobject::HyprbindBridge {
         let config_path = crate::config::default_config_path();
         let has_backup = config_path
             .as_ref()
-            .is_some_and(|path| crate::backup::has_backup(path));
+            .is_some_and(|path| crate::backup::has_config_backup(path));
         let backup_age = config_path
             .as_ref()
-            .and_then(|path| crate::backup::backup_age_label(path))
+            .and_then(|path| crate::backup::config_backup_age_label(path))
             .unwrap_or_default();
         to_qstring(json!({
             "ok": true,
@@ -209,12 +209,8 @@ impl qobject::HyprbindBridge {
         let Some(path) = crate::config::default_config_path() else {
             return action_error("Could not determine the Hyprland config path.");
         };
-        match crate::backup::restore_last_good(&path) {
-            Ok(source) => action_ok(format!(
-                "Restored {} from {}",
-                path.display(),
-                source.display()
-            )),
+        match crate::backup::restore_config_tree(&path) {
+            Ok(report) => action_ok(report.summary()),
             Err(error) => action_error(error.to_string()),
         }
     }
@@ -630,7 +626,8 @@ fn resolve_user_path(raw: &str) -> Result<std::path::PathBuf, String> {
         return dirs::home_dir().ok_or_else(|| "Could not determine the home directory.".into());
     }
     if let Some(rest) = value.strip_prefix("~/") {
-        let home = dirs::home_dir().ok_or_else(|| "Could not determine the home directory.".to_string())?;
+        let home = dirs::home_dir()
+            .ok_or_else(|| "Could not determine the home directory.".to_string())?;
         return Ok(home.join(rest));
     }
     Ok(std::path::PathBuf::from(value))

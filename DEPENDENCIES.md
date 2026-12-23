@@ -161,7 +161,7 @@ Every write snapshots the previous file to:
 - sidecar: `hyprland.lua.hyprbinds.bak`
 - history: `~/.config/hyprbinds/backups/<file>.<timestamp>.lua` (keeps 12)
 
-**Restore** (top bar or Ctrl+P → “Restore last good config”) copies the newest snapshot back.
+**Restore** (top bar or Ctrl+P → “Restore last good config”) copies the newest snapshot back for the entry file and every related `require()` module that has a backup.
 
 
 | Package | Why |

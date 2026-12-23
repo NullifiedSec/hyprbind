@@ -45,8 +45,9 @@ pub struct CheckResult {
 
 /// Run the full diagnostic suite (best-effort; missing tools become WARN/FAIL rows).
 pub fn run_all() -> Vec<CheckResult> {
-    let mut out = Vec::with_capacity(28);
+    let mut out = Vec::with_capacity(32);
     check_session(&mut out);
+    check_hyprbinds_runtime(&mut out);
     check_hyprland(&mut out);
     check_portals(&mut out);
     check_audio(&mut out);
@@ -136,6 +137,155 @@ fn check_session(out: &mut Vec<CheckResult>) {
     });
 }
 
+fn check_hyprbinds_runtime(out: &mut Vec<CheckResult>) {
+    if !command_exists("lua") {
+        out.push(CheckResult {
+            category: "Hyprbinds",
+            title: "lua binary".into(),
+            detail: "lua was not found on PATH. Hyprbinds executes your Hyprland Lua config through the system lua interpreter.".into(),
+            severity: Severity::Fail,
+            fix_hint: Some(
+                "Install Lua 5.4 (the interpreter Hyprland and Hyprbinds use to read hyprland.lua)."
+                    .into(),
+            ),
+            fix_command: Some("sudo pacman -S lua".into()),
+        });
+    } else {
+        match run_capture_allow_stderr("lua", &["-v"]) {
+            Ok(version) => out.push(CheckResult {
+                category: "Hyprbinds",
+                title: "lua binary".into(),
+                detail: version
+                    .lines()
+                    .next()
+                    .unwrap_or(version.trim())
+                    .trim()
+                    .to_string(),
+                severity: Severity::Ok,
+                fix_hint: None,
+                fix_command: None,
+            }),
+            Err(err) => out.push(CheckResult {
+                category: "Hyprbinds",
+                title: "lua binary".into(),
+                detail: format!("lua is on PATH but `lua -v` failed: {err}"),
+                severity: Severity::Fail,
+                fix_hint: Some("Reinstall Lua so `lua -v` runs successfully.".into()),
+                fix_command: Some("sudo pacman -S lua".into()),
+            }),
+        }
+    }
+
+    match crate::config::default_config_path() {
+        None => out.push(CheckResult {
+            category: "Hyprbinds",
+            title: "Hyprland config path".into(),
+            detail: "Could not resolve a Hyprland config path from --config, HYPRBINDS_CONFIG, or ~/.config/hypr/hyprland.lua.".into(),
+            severity: Severity::Fail,
+            fix_hint: Some(
+                "Pass --config /path/to/hyprland.lua or set HYPRBINDS_CONFIG to the entry file."
+                    .into(),
+            ),
+            fix_command: None,
+        }),
+        Some(path) => check_config_file(out, &path),
+    }
+}
+
+fn check_config_file(out: &mut Vec<CheckResult>, path: &Path) {
+    if !path.exists() {
+        out.push(CheckResult {
+            category: "Hyprbinds",
+            title: "Hyprland config file".into(),
+            detail: format!("{} does not exist.", path.display()),
+            severity: Severity::Fail,
+            fix_hint: Some(
+                "Create the Lua config, or point Hyprbinds at the real entry file with --config or HYPRBINDS_CONFIG."
+                    .into(),
+            ),
+            fix_command: Some(format!("ls -l {}", path.display())),
+        });
+        return;
+    }
+    if !path.is_file() {
+        out.push(CheckResult {
+            category: "Hyprbinds",
+            title: "Hyprland config file".into(),
+            detail: format!("{} exists but is not a regular file.", path.display()),
+            severity: Severity::Fail,
+            fix_hint: Some("HYPRBINDS_CONFIG / --config must point at the Lua entry file.".into()),
+            fix_command: None,
+        });
+        return;
+    }
+    match std::fs::File::open(path) {
+        Ok(_) => out.push(CheckResult {
+            category: "Hyprbinds",
+            title: "Hyprland config readable".into(),
+            detail: format!("{} is readable.", path.display()),
+            severity: Severity::Ok,
+            fix_hint: None,
+            fix_command: None,
+        }),
+        Err(err) => {
+            out.push(CheckResult {
+                category: "Hyprbinds",
+                title: "Hyprland config readable".into(),
+                detail: format!("Cannot read {}: {err}", path.display()),
+                severity: Severity::Fail,
+                fix_hint: Some(
+                    "Fix file permissions so the current user can read the config.".into(),
+                ),
+                fix_command: Some(format!("chmod u+r {}", path.display())),
+            });
+            return;
+        }
+    }
+
+    match crate::config::load_binds(Some(path.to_path_buf())) {
+        Ok(collection) => {
+            if let Some(err) = collection.error {
+                out.push(CheckResult {
+                    category: "Hyprbinds",
+                    title: "Hyprland config validity".into(),
+                    detail: format!("{} loaded with a Lua error: {err}", path.display()),
+                    severity: Severity::Fail,
+                    fix_hint: Some(
+                        "Fix the Lua error in the reported file, then rerun Health. Optional missing require() modules are ignored."
+                            .into(),
+                    ),
+                    fix_command: Some(format!("lua -e 'assert(loadfile([[{}]]))'", path.display())),
+                });
+            } else {
+                out.push(CheckResult {
+                    category: "Hyprbinds",
+                    title: "Hyprland config validity".into(),
+                    detail: format!(
+                        "{} collected {} bind(s) from {} Lua file(s).",
+                        path.display(),
+                        collection.binds.len(),
+                        collection.files.len()
+                    ),
+                    severity: Severity::Ok,
+                    fix_hint: None,
+                    fix_command: None,
+                });
+            }
+        }
+        Err(err) => out.push(CheckResult {
+            category: "Hyprbinds",
+            title: "Hyprland config validity".into(),
+            detail: format!("Could not collect {}: {err}", path.display()),
+            severity: Severity::Fail,
+            fix_hint: Some(
+                "Confirm `lua` can execute the file and that required modules are on the config directory package path."
+                    .into(),
+            ),
+            fix_command: Some(format!("lua -e 'assert(loadfile([[{}]]))'", path.display())),
+        }),
+    }
+}
+
 fn check_hyprland(out: &mut Vec<CheckResult>) {
     if !command_exists("hyprctl") {
         out.push(CheckResult {
@@ -151,7 +301,12 @@ fn check_hyprland(out: &mut Vec<CheckResult>) {
 
     match run_capture("hyprctl", &["version"]) {
         Ok(text) => {
-            let first = text.lines().next().unwrap_or(text.trim()).trim().to_string();
+            let first = text
+                .lines()
+                .next()
+                .unwrap_or(text.trim())
+                .trim()
+                .to_string();
             out.push(CheckResult {
                 category: "Hyprland",
                 title: "hyprctl".into(),
@@ -209,8 +364,8 @@ fn check_hyprland(out: &mut Vec<CheckResult>) {
 }
 
 fn check_portals(out: &mut Vec<CheckResult>) {
-    let portal_bin = path_exists("/usr/lib/xdg-desktop-portal")
-        || command_exists("xdg-desktop-portal");
+    let portal_bin =
+        path_exists("/usr/lib/xdg-desktop-portal") || command_exists("xdg-desktop-portal");
     let hypr_portal = path_exists("/usr/lib/xdg-desktop-portal-hyprland")
         || package_file_hint("xdg-desktop-portal-hyprland");
 
@@ -230,7 +385,10 @@ fn check_portals(out: &mut Vec<CheckResult>) {
         fix_hint: if portal_bin {
             None
         } else {
-            Some("Required for file pickers, screenshare, and many Flatpak/Electron features.".into())
+            Some(
+                "Required for file pickers, screenshare, and many Flatpak/Electron features."
+                    .into(),
+            )
         },
         fix_command: if portal_bin {
             None
@@ -267,8 +425,8 @@ fn check_portals(out: &mut Vec<CheckResult>) {
         },
     });
 
-    let portal_active = user_unit_active("xdg-desktop-portal.service")
-        || process_running("xdg-desktop-portal");
+    let portal_active =
+        user_unit_active("xdg-desktop-portal.service") || process_running("xdg-desktop-portal");
     out.push(CheckResult {
         category: "Screenshare",
         title: "Portal service".into(),
@@ -290,9 +448,7 @@ fn check_portals(out: &mut Vec<CheckResult>) {
         fix_command: if portal_active {
             None
         } else {
-            Some(
-                "systemctl --user restart xdg-desktop-portal xdg-desktop-portal-hyprland".into(),
-            )
+            Some("systemctl --user restart xdg-desktop-portal xdg-desktop-portal-hyprland".into())
         },
     });
 
@@ -318,16 +474,12 @@ fn check_portals(out: &mut Vec<CheckResult>) {
         fix_hint: if hypr_portal_active {
             None
         } else {
-            Some(
-                "If screenshare still fails, restart portals and relaunch the browser/app.".into(),
-            )
+            Some("If screenshare still fails, restart portals and relaunch the browser/app.".into())
         },
         fix_command: if hypr_portal_active {
             None
         } else {
-            Some(
-                "systemctl --user restart xdg-desktop-portal-hyprland xdg-desktop-portal".into(),
-            )
+            Some("systemctl --user restart xdg-desktop-portal-hyprland xdg-desktop-portal".into())
         },
     });
 
@@ -407,11 +559,7 @@ fn check_audio(out: &mut Vec<CheckResult>) {
         } else {
             "pipewire / pw-cli not found.".into()
         },
-        severity: if pw_bin {
-            Severity::Ok
-        } else {
-            Severity::Fail
-        },
+        severity: if pw_bin { Severity::Ok } else { Severity::Fail },
         fix_hint: if pw_bin {
             None
         } else {
@@ -420,7 +568,10 @@ fn check_audio(out: &mut Vec<CheckResult>) {
         fix_command: if pw_bin {
             None
         } else {
-            Some("sudo pacman -S pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack".into())
+            Some(
+                "sudo pacman -S pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack"
+                    .into(),
+            )
         },
     });
 
@@ -527,9 +678,7 @@ fn check_audio(out: &mut Vec<CheckResult>) {
                 detail: format!("pactl failed: {err}"),
                 severity: Severity::Warn,
                 fix_hint: Some("Install pipewire-pulse or start pipewire-pulse.service.".into()),
-                fix_command: Some(
-                    "systemctl --user enable --now pipewire-pulse.service".into(),
-                ),
+                fix_command: Some("systemctl --user enable --now pipewire-pulse.service".into()),
             }),
         }
     } else {
@@ -658,7 +807,10 @@ fn check_starship(out: &mut Vec<CheckResult>) {
         out.push(CheckResult {
             category: "Starship",
             title: "starship binary".into(),
-            detail: format!("starship is installed — {}", crate::experimental::starship::status_label()),
+            detail: format!(
+                "starship is installed — {}",
+                crate::experimental::starship::status_label()
+            ),
             severity: Severity::Ok,
             fix_hint: None,
             fix_command: None,
@@ -698,13 +850,7 @@ fn check_starship(out: &mut Vec<CheckResult>) {
             } else {
                 shells
                     .iter()
-                    .map(|s| {
-                        format!(
-                            "{}{}",
-                            s.kind.id(),
-                            if s.enabled { "*" } else { "" }
-                        )
-                    })
+                    .map(|s| format!("{}{}", s.kind.id(), if s.enabled { "*" } else { "" }))
                     .collect::<Vec<_>>()
                     .join(", ")
             }
@@ -784,10 +930,7 @@ enum PortalPref {
 fn portal_preference_status() -> PortalPref {
     let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
     let dir = home.join(".config/xdg-desktop-portal");
-    let candidates = [
-        dir.join("hyprland-portals.conf"),
-        dir.join("portals.conf"),
-    ];
+    let candidates = [dir.join("hyprland-portals.conf"), dir.join("portals.conf")];
     for path in candidates {
         if let Ok(text) = std::fs::read_to_string(&path) {
             let lower = text.to_ascii_lowercase();
@@ -827,7 +970,10 @@ fn path_exists(path: &str) -> bool {
 }
 
 fn package_file_hint(name: &str) -> bool {
-    Path::new(&format!("/usr/share/xdg-desktop-portal/portals/{name}.portal")).exists()
+    Path::new(&format!(
+        "/usr/share/xdg-desktop-portal/portals/{name}.portal"
+    ))
+    .exists()
         || (name.contains("hyprland")
             && Path::new("/usr/share/xdg-desktop-portal/portals/hyprland.portal").exists())
 }
@@ -870,6 +1016,29 @@ fn run_capture(bin: &str, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
+fn run_capture_allow_stderr(bin: &str, args: &[&str]) -> Result<String, String> {
+    let output = Command::new(bin)
+        .args(args)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        let err = err.trim();
+        if err.is_empty() {
+            return Err(format!("{bin} exited with {}", output.status));
+        }
+        return Err(err.to_string());
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let text = if stdout.trim().is_empty() {
+        stderr.to_string()
+    } else {
+        stdout.to_string()
+    };
+    Ok(text)
+}
+
 /// Summary counts for the toolbar / status line.
 pub fn summarize(results: &[CheckResult]) -> (usize, usize, usize) {
     let mut ok = 0;
@@ -884,4 +1053,74 @@ pub fn summarize(results: &[CheckResult]) -> (usize, usize, usize) {
         }
     }
     (ok, warn, fail)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::tests::write_multifile_fixture;
+    use std::fs;
+
+    #[test]
+    fn lua_runtime_check_reports_interpreter() {
+        let mut out = Vec::new();
+        check_hyprbinds_runtime(&mut out);
+        let lua = out
+            .iter()
+            .find(|c| c.title == "lua binary")
+            .expect("lua check");
+        assert_eq!(lua.severity, Severity::Ok, "{}", lua.detail);
+        assert!(
+            lua.detail.to_ascii_lowercase().contains("lua"),
+            "{}",
+            lua.detail
+        );
+    }
+
+    #[test]
+    fn missing_config_is_actionable() {
+        let mut out = Vec::new();
+        check_config_file(
+            &mut out,
+            Path::new("/tmp/hyprbinds-definitely-missing-config.lua"),
+        );
+        let check = out
+            .iter()
+            .find(|c| c.title == "Hyprland config file")
+            .expect("missing config check");
+        assert_eq!(check.severity, Severity::Fail);
+        assert!(check.detail.contains("does not exist"));
+        assert!(check.fix_hint.as_deref().unwrap_or("").contains("--config"));
+    }
+
+    #[test]
+    fn valid_multifile_config_passes_health() {
+        let fixture = write_multifile_fixture();
+        let mut out = Vec::new();
+        check_config_file(&mut out, &fixture.entry);
+        let readable = out
+            .iter()
+            .find(|c| c.title == "Hyprland config readable")
+            .expect("readable");
+        assert_eq!(readable.severity, Severity::Ok);
+        let valid = out
+            .iter()
+            .find(|c| c.title == "Hyprland config validity")
+            .expect("validity");
+        assert_eq!(valid.severity, Severity::Ok, "{}", valid.detail);
+    }
+
+    #[test]
+    fn invalid_lua_config_fails_with_hint() {
+        let fixture = write_multifile_fixture();
+        fs::write(&fixture.entry, "this is not valid lua ===\n").unwrap();
+        let mut out = Vec::new();
+        check_config_file(&mut out, &fixture.entry);
+        let valid = out
+            .iter()
+            .find(|c| c.title == "Hyprland config validity")
+            .expect("validity");
+        assert_eq!(valid.severity, Severity::Fail, "{}", valid.detail);
+        assert!(valid.fix_hint.is_some());
+    }
 }

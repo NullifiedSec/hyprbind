@@ -2,6 +2,7 @@ mod backup;
 mod bind;
 mod bundle;
 mod bundle_ui;
+mod cli;
 mod clients;
 mod config;
 mod conflicts;
@@ -41,14 +42,45 @@ mod variables;
 mod window_rules;
 mod writer;
 
-use gtk4::prelude::*;
 use gtk4::Application;
+use gtk4::prelude::*;
 
 const APP_ID: &str = "dev.hyprbinds.Hyprbinds";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--health") {
+    let parsed = match cli::parse(&args) {
+        Ok(cli) => cli,
+        Err(err) => {
+            eprintln!("{err}");
+            std::process::exit(2);
+        }
+    };
+    if let Some(path) = parsed.config.clone() {
+        config::set_config_override(path);
+    }
+    match parsed.command {
+        cli::Command::Help => {
+            print!("{}", cli::help_text());
+            return;
+        }
+        cli::Command::Version => {
+            println!("{}", cli::version_text());
+            return;
+        }
+        cli::Command::Health => {}
+        cli::Command::Sysinfo => {
+            print!("{}", sysinfo::collect_report());
+            return;
+        }
+        cli::Command::Dump => {}
+        cli::Command::Export(_)
+        | cli::Command::Import(_)
+        | cli::Command::Gtk
+        | cli::Command::Qml => {}
+    }
+
+    if matches!(parsed.command, cli::Command::Health) {
         let results = health::run_all();
         let (ok, warn, fail) = health::summarize(&results);
         println!("hyprbinds health: {ok} ok · {warn} warnings · {fail} failures\n");
@@ -70,11 +102,7 @@ fn main() {
         }
         std::process::exit(if fail > 0 { 1 } else { 0 });
     }
-    if args.iter().any(|a| a == "--sysinfo") {
-        print!("{}", sysinfo::collect_report());
-        return;
-    }
-    if args.iter().any(|a| a == "--dump" || a == "--json") {
+    if matches!(parsed.command, cli::Command::Dump) {
         match config::load_binds(None) {
             Ok(mut collection) => {
                 collection.finalize();
@@ -151,11 +179,7 @@ fn main() {
         return;
     }
 
-    if let Some(idx) = args.iter().position(|a| a == "--export") {
-        let path = args
-            .get(idx + 1)
-            .cloned()
-            .unwrap_or_else(|| "hyprbinds-export.json".into());
+    if let cli::Command::Export(path) = &parsed.command {
         match config::load_binds(None) {
             Ok(mut collection) => {
                 collection.finalize();
@@ -176,11 +200,7 @@ fn main() {
         }
         return;
     }
-    if let Some(idx) = args.iter().position(|a| a == "--import") {
-        let Some(path) = args.get(idx + 1) else {
-            eprintln!("usage: hyprbinds --import <path.json>");
-            std::process::exit(2);
-        };
+    if let cli::Command::Import(path) = &parsed.command {
         match bundle::import_from_path(std::path::Path::new(path), bundle::ImportOptions::default())
         {
             Ok(report) => {
@@ -197,7 +217,7 @@ fn main() {
         return;
     }
 
-    if args.iter().any(|a| a == "--gtk") {
+    if matches!(parsed.command, cli::Command::Gtk) {
         let app = Application::builder().application_id(APP_ID).build();
         app.connect_activate(ui::build_ui);
         app.run_with_args(&["hyprbinds"]);

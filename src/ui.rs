@@ -1,16 +1,16 @@
+use crate::bind::{BindCollection, Keybind};
 use crate::clients;
+use crate::config::{self, ConfigError};
 use crate::debounce::Debouncer;
 use crate::dialog;
 use crate::dispatcher_ui::ActionBuilder;
-use crate::bind::{BindCollection, Keybind};
-use crate::config::{self, ConfigError};
 use crate::extra_ui;
 use crate::keys::{self, normalize_keys_input};
 use crate::variables::{
-    self, action_to_template, filter_variables, resolve_to_template, unfinished_var_prefix,
-    ConfigVariable,
+    self, ConfigVariable, action_to_template, filter_variables, resolve_to_template,
+    unfinished_var_prefix,
 };
-use crate::window_rules::{self, WindowRule, BOOL_EFFECTS, BOOL_MATCH_PROPS};
+use crate::window_rules::{self, BOOL_EFFECTS, BOOL_MATCH_PROPS, WindowRule};
 use crate::writer::{self, WriteMode};
 use gtk4::gdk::Key;
 use gtk4::glib;
@@ -20,7 +20,7 @@ use gtk4::{
     Entry, EventControllerKey, Label, ListBox, ListBoxRow, Notebook, Orientation, PolicyType,
     ScrolledWindow, Separator, Stack, StringList, Window,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -57,9 +57,7 @@ impl BindTabKind {
     fn matches(self, action: &str) -> bool {
         match self {
             Self::All => true,
-            Self::Category(want) => {
-                crate::dispatchers::action_category(action) == Some(want)
-            }
+            Self::Category(want) => crate::dispatchers::action_category(action) == Some(want),
             Self::Other => crate::dispatchers::action_category(action).is_none(),
         }
     }
@@ -363,7 +361,8 @@ pub fn build_ui(app: &Application) {
 
     let health = crate::health_ui::build_health_page(Rc::clone(&status_cb), prefs.developer_mode);
     let logs = crate::logs_ui::build_logs_page(Rc::clone(&status_cb));
-    let screenshare = crate::experimental::screenshare::build_screenshare_page(Rc::clone(&status_cb));
+    let screenshare =
+        crate::experimental::screenshare::build_screenshare_page(Rc::clone(&status_cb));
     let audio_page = crate::experimental::audio::build_audio_page(Rc::clone(&status_cb));
     let bundle_page = crate::bundle_ui::build_bundle_page(
         Rc::clone(&shared_collection),
@@ -374,7 +373,8 @@ pub fn build_ui(app: &Application) {
     let wallpaper_page =
         crate::experimental::wallpaper::build_wallpaper_page(&window, Rc::clone(&status_cb));
     let via_page = crate::experimental::via::build_via_page(&window, Rc::clone(&status_cb));
-    let waybar_page = crate::experimental::waybar::build_waybar_page(&window, Rc::clone(&status_cb));
+    let waybar_page =
+        crate::experimental::waybar::build_waybar_page(&window, Rc::clone(&status_cb));
     let starship_page = crate::experimental::starship::build_starship_page(Rc::clone(&status_cb));
     let lookfeel_page = crate::lookfeel_ui::build_lookfeel_page(
         &window,
@@ -677,7 +677,11 @@ pub fn build_ui(app: &Application) {
                 crate::env_ui::render_env_list(&shared_collection, &env_submaps.env_list, "");
                 crate::env_ui::render_submap_list(&shared_collection, &env_submaps.submap_list, "");
                 crate::startup_ui::render_startup_list(&shared_collection, &startup_page.list, "");
-                extra_ui::render_workspace_list(&shared_collection, &rules_extra.workspace_list, "");
+                extra_ui::render_workspace_list(
+                    &shared_collection,
+                    &rules_extra.workspace_list,
+                    "",
+                );
                 extra_ui::render_layer_list(&shared_collection, &rules_extra.layer_list, "");
                 if let Some(c) = shared_collection.borrow().as_ref() {
                     extra_ui::render_settings_lists(&settings_group, c);
@@ -735,13 +739,9 @@ pub fn build_ui(app: &Application) {
                 status_label.set_text("No config path to restore.");
                 return;
             };
-            match crate::backup::restore_last_good(&path) {
-                Ok(from) => {
-                    status_label.set_text(&format!(
-                        "Restored {} from {}",
-                        path.display(),
-                        from.display()
-                    ));
+            match crate::backup::restore_config_tree(&path) {
+                Ok(report) => {
+                    status_label.set_text(&report.summary());
                     reload();
                 }
                 Err(e) => status_label.set_text(&format!("Restore failed: {e}")),
@@ -799,10 +799,8 @@ pub fn build_ui(app: &Application) {
                         let report = crate::sysinfo::collect_report();
                         if let Some(display) = gtk4::gdk::Display::default() {
                             display.clipboard().set_text(&report);
-                            status_label.set_text(&format!(
-                                "Copied system info ({} bytes).",
-                                report.len()
-                            ));
+                            status_label
+                                .set_text(&format!("Copied system info ({} bytes).", report.len()));
                         }
                     }
                     "action:health" => navigate_to("health"),
@@ -884,7 +882,10 @@ pub fn build_ui(app: &Application) {
                 1 => "__global__".into(),
                 n => submap_filter_dd
                     .model()
-                    .and_then(|m| m.item(n).and_then(|o| o.downcast::<gtk4::StringObject>().ok()))
+                    .and_then(|m| {
+                        m.item(n)
+                            .and_then(|o| o.downcast::<gtk4::StringObject>().ok())
+                    })
                     .map(|o| o.string().to_string())
                     .unwrap_or_default(),
             };
@@ -1091,11 +1092,7 @@ pub fn build_ui(app: &Application) {
                 else {
                     return;
                 };
-                (
-                    var,
-                    collection.related_files(),
-                    collection.variable_names(),
-                )
+                (var, collection.related_files(), collection.variable_names())
             };
             show_variable_dialog(
                 &window,
@@ -1229,12 +1226,9 @@ pub fn build_ui(app: &Application) {
                 .to_string();
             let var = {
                 let s = state.borrow();
-                s.collection.as_ref().and_then(|c| {
-                    c.variables
-                        .iter()
-                        .find(|v| v.name == name)
-                        .cloned()
-                })
+                s.collection
+                    .as_ref()
+                    .and_then(|c| c.variables.iter().find(|v| v.name == name).cloned())
             };
             let Some(var) = var else {
                 return;
@@ -1314,10 +1308,7 @@ pub fn build_ui(app: &Application) {
                     status_label.set_text("Load a config before adding window rules.");
                     return;
                 };
-                (
-                    collection.config_path.clone(),
-                    collection.variables.clone(),
-                )
+                (collection.config_path.clone(), collection.variables.clone())
             };
             show_rule_dialog(
                 &window,
@@ -2277,10 +2268,7 @@ fn refresh_submap_filter_dropdown(dd: &DropDown, state: &Rc<RefCell<AppState>>) 
     let idx = match prev.as_str() {
         "" => 0u32,
         "__global__" => 1,
-        name => labels
-            .iter()
-            .position(|l| l == name)
-            .unwrap_or(0) as u32,
+        name => labels.iter().position(|l| l == name).unwrap_or(0) as u32,
     };
     dd.set_selected(idx);
 }
@@ -2575,10 +2563,8 @@ fn show_variable_dialog<F>(
                         } else {
                             String::new()
                         };
-                        let msg = format!(
-                            "Saved variable `{name}` = \"{value}\" in {}{extra}",
-                            r.path
-                        );
+                        let msg =
+                            format!("Saved variable `{name}` = \"{value}\" in {}{extra}", r.path);
                         (r, msg)
                     },
                 )
@@ -2663,16 +2649,13 @@ fn show_edit_dialog<F>(
         .placeholder_text("SUPER + Q")
         .build();
 
-    let current_submap = bind
-        .as_ref()
-        .map(|b| b.submap.clone())
-        .unwrap_or_else(|| {
-            if preferred_submap == "__global__" || preferred_submap.is_empty() {
-                String::new()
-            } else {
-                preferred_submap
-            }
-        });
+    let current_submap = bind.as_ref().map(|b| b.submap.clone()).unwrap_or_else(|| {
+        if preferred_submap == "__global__" || preferred_submap.is_empty() {
+            String::new()
+        } else {
+            preferred_submap
+        }
+    });
     let mut submap_labels = vec!["global (default)".to_string()];
     submap_labels.extend(submap_names);
     if !current_submap.is_empty() && !submap_labels.iter().any(|s| s == &current_submap) {
@@ -3012,12 +2995,7 @@ fn show_edit_dialog<F>(
     });
 
     if !is_new {
-        extra_ui::wire_dialog_autosave(
-            &realtime,
-            &try_save,
-            &[&name_entry, &keys_entry],
-            &[],
-        );
+        extra_ui::wire_dialog_autosave(&realtime, &try_save, &[&name_entry, &keys_entry], &[]);
         // Action builder changes (dropdowns / fields) also count as typing.
         {
             let ready = Rc::new(Cell::new(false));
@@ -3060,8 +3038,12 @@ fn attach_variable_helpers(keys_entry: &Entry, variables: &[ConfigVariable]) {
     ));
 }
 
-fn rebuild_suggestions<F>(container: &GtkBox, variables: &[ConfigVariable], prefix: &str, on_pick: F)
-where
+fn rebuild_suggestions<F>(
+    container: &GtkBox,
+    variables: &[ConfigVariable],
+    prefix: &str,
+    on_pick: F,
+) where
     F: Fn(String) + Clone + 'static,
 {
     while let Some(child) = container.first_child() {
@@ -3631,13 +3613,11 @@ fn show_rule_dialog<F>(
             }
 
             let result = if let Some(rule) = existing.as_ref() {
-                writer::save_window_rule(rule, &name, &match_props, &effects).map(|r| {
-                    format!("Saved window rule “{}” in {}", rule.display_name, r.path)
-                })
+                writer::save_window_rule(rule, &name, &match_props, &effects)
+                    .map(|r| format!("Saved window rule “{}” in {}", rule.display_name, r.path))
             } else if let Some(path) = config_path_for_add.as_ref() {
-                writer::add_window_rule(path, &name, &match_props, &effects).map(|r| {
-                    format!("Added window rule to managed section in {}", r.path)
-                })
+                writer::add_window_rule(path, &name, &match_props, &effects)
+                    .map(|r| format!("Added window rule to managed section in {}", r.path))
             } else {
                 Err(writer::WriteError::Invalid(
                     "missing config path for new window rule".into(),
@@ -3742,7 +3722,9 @@ where
         .build();
 
     let hint = Label::builder()
-        .label("Click a class to use it as an exact match (^class$). Refresh reads hyprctl clients.")
+        .label(
+            "Click a class to use it as an exact match (^class$). Refresh reads hyprctl clients.",
+        )
         .halign(gtk4::Align::Start)
         .wrap(true)
         .css_classes(["dim-label", "caption"])
