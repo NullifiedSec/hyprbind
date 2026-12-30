@@ -7,7 +7,10 @@ Item {
 
     property bool darkMode: true
     property var allEntries: []
+    property var availableTags: []
     property string severityFilter: "ALL"
+    property string tagFilter: ""
+    property int expandedId: -1
     property string loadError: ""
     readonly property bool compactToolbar: width < 900
 
@@ -18,6 +21,13 @@ Item {
     LogsBridge { id: logsBridge }
     ListModel { id: logModel }
 
+    TextEdit {
+        id: clipboardHelper
+        visible: false
+        width: 0
+        height: 0
+    }
+
     function parse(raw) {
         try { return JSON.parse(raw) }
         catch (error) { return { ok: false, error: "Invalid logs response: " + error } }
@@ -27,6 +37,9 @@ Item {
         const payload = parse(logsBridge.snapshot())
         loadError = payload.ok ? "" : (payload.error || "Could not read the user journal.")
         allEntries = payload.entries || []
+        availableTags = payload.tags || []
+        if (tagFilter.length && availableTags.indexOf(tagFilter) < 0)
+            tagFilter = ""
         healthChanged(payload.ok === true)
         status(payload.ok
             ? "Loaded " + allEntries.length + " recent journal entries."
@@ -44,13 +57,24 @@ Item {
         return true
     }
 
+    function tagMatches(item) {
+        if (!tagFilter.length) return true
+        const tags = item.tags || []
+        for (let i = 0; i < tags.length; ++i) {
+            if (String(tags[i]) === tagFilter)
+                return true
+        }
+        return item.identifier === tagFilter || item.unit === tagFilter
+    }
+
     function rebuildModel() {
         const query = searchField.text.trim().toLowerCase()
         logModel.clear()
         for (let i = 0; i < allEntries.length; ++i) {
             const item = allEntries[i]
-            const haystack = (item.message + " " + item.identifier + " " + item.unit + " " + item.severity).toLowerCase()
-            if (severityMatches(item.severity) && (!query || haystack.indexOf(query) >= 0)) {
+            const tags = (item.tags || []).join(" ")
+            const haystack = (item.message + " " + item.identifier + " " + item.unit + " " + item.severity + " " + tags).toLowerCase()
+            if (severityMatches(item.severity) && tagMatches(item) && (!query || haystack.indexOf(query) >= 0)) {
                 logModel.append({
                     entryId: item.id,
                     timestamp: item.timestamp,
@@ -73,6 +97,13 @@ Item {
         return theme.accent
     }
 
+    function copyMessage(message) {
+        clipboardHelper.text = message
+        clipboardHelper.selectAll()
+        clipboardHelper.copy()
+        status("Copied log message.")
+    }
+
     Component.onCompleted: load()
 
     Item {
@@ -80,7 +111,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: root.compactToolbar ? 92 : 44
+        height: root.compactToolbar ? 132 : 86
 
         Row {
             id: filterRow
@@ -132,6 +163,49 @@ Item {
                 iconColor: theme.textSecondary
             }
         }
+
+        Flickable {
+            id: tagFlick
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.topMargin: root.compactToolbar ? 92 : 48
+            height: 34
+            contentWidth: tagRow.width
+            contentHeight: height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.HorizontalFlick
+
+            Row {
+                id: tagRow
+                spacing: 6
+
+                GlassButton {
+                    text: "All tags"
+                    darkMode: root.darkMode
+                    accent: root.tagFilter.length === 0
+                    onClicked: {
+                        root.tagFilter = ""
+                        root.rebuildModel()
+                    }
+                }
+
+                Repeater {
+                    model: root.availableTags
+                    delegate: GlassButton {
+                        required property string modelData
+                        text: modelData
+                        darkMode: root.darkMode
+                        accent: root.tagFilter === modelData
+                        onClicked: {
+                            root.tagFilter = modelData
+                            root.rebuildModel()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     ListView {
@@ -155,13 +229,17 @@ Item {
             required property string message
             required property string identifier
             required property string unit
+            readonly property bool expanded: root.expandedId === entryId
 
             width: logList.width
-            height: root.width < 620 ? 86 : 72
+            height: expanded ? Math.max(root.width < 620 ? 86 : 72, rowBody.implicitHeight + 22) : (root.width < 620 ? 86 : 72)
             radius: 10
-            color: hoverHandler.hovered ? theme.hoverFill : "transparent"
+            color: hoverHandler.hovered || expanded ? theme.hoverFill : "transparent"
 
             HoverHandler { id: hoverHandler }
+            TapHandler {
+                onTapped: root.expandedId = row.expanded ? -1 : entryId
+            }
 
             Rectangle {
                 anchors.left: parent.left
@@ -173,71 +251,86 @@ Item {
                 color: theme.divider
             }
 
-            Rectangle {
-                id: severityBadge
-                width: severityText.implicitWidth + 16
-                height: 23
-                radius: 8
+            Column {
+                id: rowBody
                 anchors.left: parent.left
-                anchors.leftMargin: 13
+                anchors.right: parent.right
                 anchors.top: parent.top
+                anchors.leftMargin: 13
+                anchors.rightMargin: 13
                 anchors.topMargin: 11
-                color: theme.alpha(root.severityColor(severity), 0.08)
-                border.width: 1
-                border.color: theme.alpha(root.severityColor(severity), 0.18)
+                spacing: 7
+
+                Item {
+                    width: parent.width
+                    height: 23
+
+                    Rectangle {
+                        id: severityBadge
+                        width: severityText.implicitWidth + 16
+                        height: 23
+                        radius: 8
+                        anchors.left: parent.left
+                        color: theme.alpha(root.severityColor(severity), 0.08)
+                        border.width: 1
+                        border.color: theme.alpha(root.severityColor(severity), 0.18)
+
+                        Text {
+                            id: severityText
+                            anchors.centerIn: parent
+                            text: severity
+                            color: root.severityColor(severity)
+                            font.family: "Inter"
+                            font.pixelSize: 9
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    Text {
+                        id: timestampText
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: timestamp
+                        color: theme.alpha(theme.textSecondary, 0.52)
+                        font.family: "monospace"
+                        font.pixelSize: 9
+                    }
+
+                    Text {
+                        anchors.left: severityBadge.right
+                        anchors.leftMargin: 9
+                        anchors.right: timestampText.left
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: identifier.length ? identifier : (unit.length ? unit : "journal")
+                        color: theme.alpha(theme.textPrimary, 0.78)
+                        font.family: "Inter"
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                }
 
                 Text {
-                    id: severityText
-                    anchors.centerIn: parent
-                    text: severity
-                    color: root.severityColor(severity)
+                    width: parent.width
+                    text: message
+                    color: theme.alpha(theme.textSecondary, 0.88)
                     font.family: "Inter"
-                    font.pixelSize: 9
-                    font.weight: Font.DemiBold
+                    font.pixelSize: 11
+                    elide: row.expanded ? Text.ElideNone : Text.ElideRight
+                    maximumLineCount: row.expanded ? 64 : (root.width < 620 ? 2 : 1)
+                    wrapMode: row.expanded || root.width < 620 ? Text.WordWrap : Text.NoWrap
                 }
-            }
 
-            Text {
-                id: timestampText
-                anchors.right: parent.right
-                anchors.rightMargin: 13
-                anchors.top: parent.top
-                anchors.topMargin: 13
-                text: timestamp
-                color: theme.alpha(theme.textSecondary, 0.52)
-                font.family: "monospace"
-                font.pixelSize: 9
-            }
-
-            Text {
-                id: sourceText
-                anchors.left: severityBadge.right
-                anchors.leftMargin: 9
-                anchors.right: timestampText.left
-                anchors.rightMargin: 10
-                anchors.verticalCenter: severityBadge.verticalCenter
-                text: identifier.length ? identifier : (unit.length ? unit : "journal")
-                color: theme.alpha(theme.textPrimary, 0.78)
-                font.family: "Inter"
-                font.pixelSize: 11
-                font.weight: Font.Medium
-                elide: Text.ElideRight
-            }
-
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 13
-                anchors.right: parent.right
-                anchors.rightMargin: 13
-                anchors.top: severityBadge.bottom
-                anchors.topMargin: 7
-                text: message
-                color: theme.alpha(theme.textSecondary, 0.88)
-                font.family: "Inter"
-                font.pixelSize: 11
-                elide: Text.ElideRight
-                maximumLineCount: root.width < 620 ? 2 : 1
-                wrapMode: root.width < 620 ? Text.WordWrap : Text.NoWrap
+                Row {
+                    visible: row.expanded
+                    spacing: 8
+                    GlassButton {
+                        text: "Copy message"
+                        darkMode: root.darkMode
+                        onClicked: root.copyMessage(message)
+                    }
+                }
             }
         }
 
